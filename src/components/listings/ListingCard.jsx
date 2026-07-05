@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import Badge from '../common/Badge';
 import Button from '../common/Button';
+import MapPreview from '../maps/MapPreview';
 import { LISTING_STATUS, STATUS_COLORS, ROLES } from '../../utils/constants';
 import { formatDateTime, formatPickupWindow, getExpiryLabel } from '../../utils/dateHelpers';
 
@@ -85,12 +86,24 @@ const ListingCard = memo(({
           </div>
 
           {role === ROLES.NGO && listing.pickupAddress && (
-            <div className="flex items-start gap-2 text-sm">
-              <Navigation className="h-3.5 w-3.5 flex-shrink-0 text-emerald-500 dark:text-emerald-400 mt-0.5" />
-              <span className="text-xs text-slate-600 dark:text-slate-300 leading-snug">
-                {listing.pickupAddress}
-              </span>
-            </div>
+            <>
+              <div className="flex items-start gap-2 text-sm">
+                <Navigation className="h-3.5 w-3.5 flex-shrink-0 text-emerald-500 dark:text-emerald-400 mt-0.5" />
+                <span className="text-xs text-slate-600 dark:text-slate-300 leading-snug">
+                  {listing.pickupAddress}
+                </span>
+              </div>
+
+              {/* Feature K: compact map preview — only for NGOs, only when an
+                  address exists. MapPreview itself returns null if address
+                  is empty, so this is safe even if pickupAddress is "". */}
+              <MapPreview
+                address={listing.pickupAddress}
+                city={listing.city}
+                title={`Map for ${listing.foodName}`}
+                compact
+              />
+            </>
           )}
 
           <div className="flex items-center gap-2 text-sm">

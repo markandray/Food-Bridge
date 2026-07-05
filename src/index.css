@@ -9,32 +9,35 @@
     from { opacity: 0; }
     to   { opacity: 1; }
   }
+
   @keyframes slide-up {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   --animation-fade-in: fade-in 0.2s ease-in-out;
   --animation-slide-up: slide-up 0.3s ease-out;
 }
 
-/* Tell Tailwind v4 to activate dark: variants when the 'dark' class
-   is present on <html>. This is the v4 way — no tailwind.config.js needed. */
+/* Tailwind v4 dark mode */
 @variant dark (&:where(.dark, .dark *));
 
 @layer base {
   body {
-    background-color: var(--color-slate-50);
-    color: var(--color-slate-900);
+    @apply bg-slate-50 text-slate-900;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Dark mode body defaults — background and text flip globally */
-  .dark body {
-    background-color: var(--color-slate-900);
-    color: var(--color-slate-100);
+  html.dark body {
+    @apply bg-slate-900 text-slate-100;
   }
 }
 

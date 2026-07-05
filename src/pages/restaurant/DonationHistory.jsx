@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { History, CheckCircle, Package, Archive, Users, Download } from 'lucide-react';
+import { History, CheckCircle, Package, Archive, Users, Download, Award, ChevronDown } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import usePickups from '../../hooks/usePickups';
 import useRatings from '../../hooks/useRatings';
@@ -15,6 +15,7 @@ import StarRating from '../../components/common/StarRating';
 import { ROLES, RATING_LIMITS } from '../../utils/constants';
 import { formatDateTime } from '../../utils/dateHelpers';
 import { exportToCSV } from '../../utils/csvExport';
+import { generateDonationCertificate } from '../../utils/pdf/donationCertificate';
 
 const DonationHistory = () => {
   const { userProfile }                                          = useAuth();
@@ -26,6 +27,12 @@ const DonationHistory = () => {
   const [ratingModal, setRatingModal] = useState({ open: false, pickup: null });
   const [stars, setStars]             = useState(0);
   const [comment, setComment]         = useState('');
+  const [certGenerating, setCertGenerating] = useState(false);
+
+  // Certificate month/year selector — default to current month
+  const now = new Date();
+  const [certMonth, setCertMonth] = useState(now.getMonth() + 1); // 1-indexed
+  const [certYear,  setCertYear]  = useState(now.getFullYear());
 
   useEffect(() => {
     if (!userProfile?.uid || completedPickups.length === 0) return;
@@ -48,6 +55,53 @@ const DonationHistory = () => {
     const uniqueNgos   = new Set(completedPickups.map((p) => p.ngoId)).size;
     return { totalCompleted: completedPickups.length, totalKg: totalKg.toFixed(1), totalPackets, totalBoxes, uniqueNgos };
   }, [completedPickups]);
+
+  // Pickups filtered to the selected certificate month/year
+  const certPickups = useMemo(() => {
+    return completedPickups.filter((p) => {
+      const date = p.completedAt?.toDate?.()
+        ? p.completedAt.toDate()
+        : p.claimedAt?.toDate?.()
+          ? p.claimedAt.toDate()
+          : null;
+      if (!date) return false;
+      return date.getMonth() + 1 === certMonth && date.getFullYear() === certYear;
+    });
+  }, [completedPickups, certMonth, certYear]);
+
+  // Build year options from earliest pickup up to current year
+  const yearOptions = useMemo(() => {
+    const years = new Set(
+      completedPickups.map((p) => {
+        const d = p.completedAt?.toDate?.() || p.claimedAt?.toDate?.();
+        return d ? d.getFullYear() : null;
+      }).filter(Boolean)
+    );
+    years.add(now.getFullYear());
+    return [...years].sort((a, b) => b - a);
+  }, [completedPickups]);
+
+  const MONTH_NAMES = [
+    '', 'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  const handleDownloadCertificate = async () => {
+    setCertGenerating(true);
+    try {
+      await generateDonationCertificate(
+        certPickups,
+        { name: userProfile?.name, city: userProfile?.city, uid: userProfile?.uid },
+        certMonth,
+        certYear,
+        null // logoBase64 — pass a base64 string here when logo export is ready
+      );
+    } catch (err) {
+      console.error('Certificate generation failed:', err);
+    } finally {
+      setCertGenerating(false);
+    }
+  };
 
   const handleExport = () => {
     const rows = completedPickups.map((p) => ({
@@ -107,6 +161,80 @@ const DonationHistory = () => {
           <StatsCard title="Packets"     value={summaryStats.totalPackets}          icon={Package}     color="orange"  loading={loading} />
           <StatsCard title="Boxes"       value={summaryStats.totalBoxes}            icon={Archive}     color="purple"  loading={loading} />
           <StatsCard title="NGOs Served" value={summaryStats.uniqueNgos}            icon={Users}       color="teal" loading={loading} subtitle="Unique partners" />
+        </div>
+
+        {/* Certificate download card */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 mb-6">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0">
+              <Award className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-slate-800 dark:text-slate-100">Donation Certificate</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Download a PDF certificate of your impact for CSR documentation
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            {/* Month selector */}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Month</label>
+              <div className="relative">
+                <select
+                  value={certMonth}
+                  onChange={(e) => setCertMonth(Number(e.target.value))}
+                  className="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                >
+                  {MONTH_NAMES.slice(1).map((name, i) => (
+                    <option key={i + 1} value={i + 1}>{name}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+              </div>
+            </div>
+
+            {/* Year selector */}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Year</label>
+              <div className="relative">
+                <select
+                  value={certYear}
+                  onChange={(e) => setCertYear(Number(e.target.value))}
+                  className="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                >
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+              </div>
+            </div>
+
+            {/* Download button */}
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Award}
+              onClick={handleDownloadCertificate}
+              loading={certGenerating}
+              disabled={loading || certGenerating}
+            >
+              {certGenerating
+                ? 'Generating...'
+                : `Download Certificate · ${MONTH_NAMES[certMonth]} ${certYear}`}
+            </Button>
+
+            {/* Preview of how many pickups will be in the certificate */}
+            {!loading && (
+              <p className="text-xs text-slate-400 dark:text-slate-500 self-end pb-2">
+                {certPickups.length === 0
+                  ? `No donations in ${MONTH_NAMES[certMonth]} ${certYear}`
+                  : `${certPickups.length} donation${certPickups.length !== 1 ? 's' : ''} will be included`}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Table card */}

@@ -10,6 +10,7 @@ import Badge from '../../components/common/Badge';
 import Spinner from '../../components/common/Spinner';
 import EmptyState from '../../components/common/EmptyState';
 import ChatWindow from '../../components/chat/ChatWindow';
+import MapPreview from '../../components/maps/MapPreview';
 import { ROLES } from '../../utils/constants';
 import { formatDateTime, formatPickupWindow, toDate } from '../../utils/dateHelpers';
 
@@ -73,12 +74,22 @@ const PickupCard = ({ pickup, onComplete, onCancel, onChat, actionLoading }) => 
         </div>
 
         {pickup.pickupAddress && (
-          <div className="flex items-start gap-2">
-            <Navigation className="h-4 w-4 text-emerald-500 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
-            <span className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
-              {pickup.pickupAddress}
-            </span>
-          </div>
+          <>
+            <div className="flex items-start gap-2">
+              <Navigation className="h-4 w-4 text-emerald-500 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+              <span className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
+                {pickup.pickupAddress}
+              </span>
+            </div>
+
+            {/* Feature K: compact map preview for the claimed pickup address */}
+            <MapPreview
+              address={pickup.pickupAddress}
+              city={pickup.city}
+              title={`Map for pickup of ${pickup.foodName}`}
+              compact
+            />
+          </>
         )}
 
         <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
