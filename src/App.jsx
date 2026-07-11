@@ -16,6 +16,7 @@ import useScrollRestoration      from './hooks/useScrollRestoration';
 import { ROLES, ROUTES }         from './utils/constants';
 
 const Landing             = lazy(() => import('./pages/Landing'));
+const PublicListing       = lazy(() => import('./pages/PublicListing'));
 const Login               = lazy(() => import('./pages/Login'));
 const Signup              = lazy(() => import('./pages/Signup'));
 const NotFound            = lazy(() => import('./pages/NotFound'));
@@ -87,6 +88,15 @@ const router = createBrowserRouter([
       {
         path: ROUTES.PROFILE,
         element: <Profile />,
+      },
+
+      // PUBLIC — no ProtectedRoute wrapper.
+      // Any visitor (logged in or not) can view a single listing.
+      // Firestore rule: allow get: if true — no auth needed for single-doc fetch.
+      // ROUTES.PUBLIC_LISTING = '/listing/:listingId'
+      {
+        path: ROUTES.PUBLIC_LISTING,
+        element: <PublicListing />,
       },
 
       // Restaurant routes

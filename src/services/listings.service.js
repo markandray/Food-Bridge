@@ -211,3 +211,67 @@ export const getListingById = async (listingId) => {
     throw error;
   }
 };
+
+// ---------------------------------------------------------------------------
+// getPublicListing
+//
+// Fetches a single listing document by ID for the public listing page.
+// Uses getDoc() — one read, no listener, no auth required (Firestore rule:
+// allow get: if true).
+//
+// Returns a display-safe mapped object, or null if the document does not
+// exist. Field mapping here is response shaping for UI convenience only —
+// it is NOT a security boundary. Listing documents do not contain email,
+// phone numbers, or user UIDs in their schema, so no sensitive data is
+// present to strip.
+//
+// Timestamp fields are converted to JS Dates so the page can pass them
+// directly to existing date helpers without additional conversion.
+//
+// @param  {string}      listingId
+// @returns {Object|null}
+// ---------------------------------------------------------------------------
+export const getPublicListing = async (listingId) => {
+  try {
+    const listingRef  = doc(db, COLLECTIONS.LISTINGS, listingId);
+    const listingSnap = await getDoc(listingRef);
+
+    if (!listingSnap.exists()) return null;
+
+    const data = listingSnap.data();
+
+    // Safely convert a Firestore Timestamp to a JS Date.
+    // Returns null for missing or already-converted values.
+    const toDate = (ts) => {
+      if (!ts) return null;
+      if (typeof ts.toDate === 'function') return ts.toDate();
+      if (ts instanceof Date) return ts;
+      return null;
+    };
+
+    return {
+      id:                listingSnap.id,
+      // Core display fields
+      foodName:          data.foodName          || '',
+      restaurantName:    data.restaurantName    || '',
+      quantity:          data.quantity          ?? '',
+      unit:              data.unit              || '',
+      description:       data.description       || '',
+      city:              data.city              || '',
+      status:            data.status            || '',
+      photoURL:          data.photoURL          || null,
+      // Optional fields — safe defaults for old documents
+      tags:              Array.isArray(data.tags) ? data.tags : [],
+      pickupAddress:     data.pickupAddress     || '',
+      // Timestamps converted to JS Dates for date helpers
+      expiryTime:        toDate(data.expiryTime),
+      pickupWindowStart: toDate(data.pickupWindowStart),
+      pickupWindowEnd:   toDate(data.pickupWindowEnd),
+      createdAt:         toDate(data.createdAt),
+      updatedAt:         toDate(data.updatedAt) || null,
+    };
+  } catch (error) {
+    console.error('getPublicListing failed:', error);
+    throw error;
+  }
+};

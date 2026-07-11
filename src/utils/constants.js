@@ -108,9 +108,18 @@ export const ROUTES = {
   // Admin routes
   ADMIN_DASHBOARD: '/admin',
 
+  // Public routes (no auth required)
+  PUBLIC_LISTING: '/listing/:listingId',
+
   // Shared
   PROFILE: '/profile/:id',
 };
+// ---------------------------------------------------------------------------
+// Route path builders
+// Use these when constructing dynamic links — never interpolate ROUTES strings
+// directly since they contain :param placeholders.
+// ---------------------------------------------------------------------------
+export const buildPublicListingPath = (listingId) => `/listing/${listingId}`;
 
 // --- Status Badge Color Map ---
 export const STATUS_COLORS = {
