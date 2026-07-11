@@ -16,6 +16,7 @@ export const COLLECTIONS = {
 export const ROLES = {
   RESTAURANT: 'restaurant',
   NGO: 'ngo',
+  ADMIN: 'admin',
 };
 
 // --- Listing Status Enum ---
@@ -103,6 +104,9 @@ export const ROUTES = {
   NGO_BROWSE_LISTINGS: '/ngo/browse-listings',
   NGO_CLAIMED_PICKUPS: '/ngo/claimed-pickups',
   NGO_PICKUP_HISTORY: '/ngo/pickup-history',
+
+  // Admin routes
+  ADMIN_DASHBOARD: '/admin',
 
   // Shared
   PROFILE: '/profile/:id',

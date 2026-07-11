@@ -22,9 +22,13 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     return <Navigate to={ROUTES.COMPLETE_PROFILE} replace />;
   }
   if (requiredRole && role !== requiredRole) {
-    const correctDashboard = role === ROLES.RESTAURANT
-      ? ROUTES.RESTAURANT_DASHBOARD
-      : ROUTES.NGO_DASHBOARD;
+    // Route each role to their own dashboard — admin gets /admin,
+    // unknown/null roles fall back to login.
+    const correctDashboard =
+      role === ROLES.RESTAURANT ? ROUTES.RESTAURANT_DASHBOARD :
+      role === ROLES.NGO        ? ROUTES.NGO_DASHBOARD        :
+      role === ROLES.ADMIN      ? ROUTES.ADMIN_DASHBOARD      :
+      ROUTES.LOGIN;
     return <Navigate to={correctDashboard} replace />;
   }
 
@@ -48,9 +52,11 @@ export const CompleteProfileRoute = ({ children }) => {
     return <Navigate to={ROUTES.LOGIN} replace />;
   }
   if (!needsProfile) {
-    const dashboard = role === ROLES.RESTAURANT
-      ? ROUTES.RESTAURANT_DASHBOARD
-      : ROUTES.NGO_DASHBOARD;
+    const dashboard =
+      role === ROLES.RESTAURANT ? ROUTES.RESTAURANT_DASHBOARD :
+      role === ROLES.NGO        ? ROUTES.NGO_DASHBOARD        :
+      role === ROLES.ADMIN      ? ROUTES.ADMIN_DASHBOARD      :
+      ROUTES.LOGIN;
     return <Navigate to={dashboard} replace />;
   }
 

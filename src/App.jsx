@@ -29,6 +29,8 @@ const DonationHistory     = lazy(() => import('./pages/restaurant/DonationHistor
 const Analytics           = lazy(() => import('./pages/restaurant/Analytics'));
 
 const NgoDashboard        = lazy(() => import('./pages/ngo/Dashboard'));
+const AdminDashboard      = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminSetup          = lazy(() => import('./pages/admin/AdminSetup'));
 const BrowseListings      = lazy(() => import('./pages/ngo/BrowseListings'));
 const ClaimedPickups      = lazy(() => import('./pages/ngo/ClaimedPickups'));
 const PickupHistory       = lazy(() => import('./pages/ngo/PickupHistory'));
@@ -162,6 +164,23 @@ const router = createBrowserRouter([
             <PickupHistory />
           </ProtectedRoute>
         ),
+      },
+
+      // Admin routes
+      {
+        path: ROUTES.ADMIN_DASHBOARD,
+        element: (
+          <ProtectedRoute requiredRole={ROLES.ADMIN}>
+            <AdminDashboard />
+          </ProtectedRoute>
+        ),
+      },
+
+      // Hidden admin setup — no ProtectedRoute, but code-gated inside the page.
+      // Not linked anywhere in the UI — navigate to /admin/setup directly.
+      {
+        path: '/admin/setup',
+        element: <AdminSetup />,
       },
 
       { path: ROUTES.NOT_FOUND, element: <NotFound /> },

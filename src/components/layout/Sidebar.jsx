@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, PlusCircle, ClipboardList,
-  History, Search, Package, BarChart2
+  History, Search, Package, BarChart2, ShieldCheck
 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { ROLES, ROUTES } from '../../utils/constants';
@@ -29,8 +29,14 @@ const Sidebar = () => {
     { to: ROUTES.NGO_PICKUP_HISTORY,  label: 'Pickup History', icon: History        },
   ];
 
-  const links = role === ROLES.RESTAURANT ? restaurantLinks : ngoLinks;
+  const adminLinks = [
+    { to: ROUTES.ADMIN_DASHBOARD, label: 'Verification', icon: ShieldCheck },
+  ];
 
+  const links =
+    role === ROLES.RESTAURANT ? restaurantLinks :
+    role === ROLES.ADMIN      ? adminLinks      :
+    ngoLinks;
   return (
     <aside className="hidden lg:flex flex-col w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 min-h-screen pt-6 pb-8 px-4">
       {/* User info */}
@@ -39,7 +45,9 @@ const Sidebar = () => {
           {userProfile?.name || 'User'}
         </p>
         <p className="text-xs text-slate-500 dark:text-slate-400 capitalize mt-0.5">
-          {role === ROLES.RESTAURANT ? '🍽 Restaurant' : '🤝 NGO'}
+          {role === ROLES.RESTAURANT ? '🍽 Restaurant' :
+           role === ROLES.ADMIN      ? '🛡 Admin'      :
+           '🤝 NGO'}
         </p>
       </div>
 

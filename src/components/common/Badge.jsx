@@ -8,6 +8,7 @@ const colorMap = {
   red:     'bg-red-100 text-red-800 border border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
   slate:   'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600',
   orange:  'bg-orange-100 text-orange-800 border border-orange-200 dark:bg-orange-900/40 dark:text-orange-300 dark:border-orange-700',
+  violet:  'bg-violet-100 text-violet-800 border border-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:border-violet-700',
 };
 
 const Badge = ({
@@ -30,6 +31,7 @@ const Badge = ({
     red:     'bg-red-500',
     slate:   'bg-slate-500',
     orange:  'bg-orange-500',
+    violet:  'bg-violet-500',
   };
 
   return (

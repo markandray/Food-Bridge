@@ -4,6 +4,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { MapPin, Calendar, Award, Package, CheckCircle, Utensils } from 'lucide-react';
 import Badge from '../components/common/Badge';
+import VerifiedBadge from '../components/common/VerifiedBadge';
 import ImpactCounter from '../components/dashboard/ImpactCounter';
 import StarRating from '../components/common/StarRating';
 import Spinner from '../components/common/Spinner';
@@ -139,6 +140,12 @@ const Profile = () => {
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 truncate">{profile.name}</h1>
                 <Badge color={roleColor}>{isRestaurant ? 'Restaurant' : 'NGO'}</Badge>
+                {/* Feature R: verified badge — only shown for NGOs.
+                    VerifiedBadge returns null when isVerified is false
+                    so no conditional needed at the call site. */}
+                {!isRestaurant && (
+                  <VerifiedBadge isVerified={profile.isVerified ?? false} size="sm" />
+                )}
               </div>
               <div className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 mb-1">
                 <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
