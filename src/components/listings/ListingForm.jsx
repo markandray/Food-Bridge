@@ -4,6 +4,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../services/firebase';
 import { validateListingForm, isFormValid } from '../../utils/validators';
 import { CITIES, FOOD_UNITS, FOOD_TAGS, LISTING_LIMITS } from '../../utils/constants';
+import { geocodeAddress } from '../../services/geocoding.service';
 import { toDatetimeLocalString } from '../../utils/dateHelpers';
 import Button from '../common/Button';
 import Input from '../common/Input';
@@ -43,6 +44,10 @@ const ListingForm = ({
   const [uploadProgress, setUploadProgress] = useState(0);
   const [submitting, setSubmitting]         = useState(false);
   const [submitError, setSubmitError]       = useState('');
+  // Feature N: geocoding state
+  // geocodeWarning is shown when geocoding fails but form submission proceeds.
+  // This is non-blocking — listing creation succeeds without coordinates.
+  const [geocodeWarning, setGeocodeWarning] = useState('');
   const fileInputRef = useRef(null);
 
   const handleChange = (e) => {
@@ -100,12 +105,32 @@ const ListingForm = ({
     }
     setSubmitting(true);
     setSubmitError('');
+    setGeocodeWarning('');
+
+    // Feature N: geocode the pickup address before submitting.
+    // This runs every time the form is submitted so edits to the address
+    // always refresh the stored coordinates.
+    // geocodeAddress never throws — it returns null on failure.
+    // Listing creation proceeds regardless of geocoding outcome.
+    let location = null;
+    if (formData.pickupAddress?.trim() || formData.city?.trim()) {
+      location = await geocodeAddress(formData.pickupAddress, formData.city);
+      if (!location) {
+        // Non-blocking warning — the restaurant sees it but the form still submits
+        setGeocodeWarning(
+          'Could not determine exact coordinates for this address. ' +
+          'Distance sorting will not be available for this listing, but it will still be posted.'
+        );
+      }
+    }
+
     try {
-      await onSubmit(formData, null, null );
+      await onSubmit({ ...formData, location }, null, null);
       setFormData({ ...EMPTY_FORM, city: defaultCity });
       setPhotoFile(null);
       setPhotoPreview(null);
       setUploadProgress(0);
+      setGeocodeWarning('');
     } catch (error) {
       setSubmitError(error.message || 'Failed to submit listing. Please try again.');
     } finally {
@@ -128,6 +153,15 @@ const ListingForm = ({
       {submitError && (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4 text-sm text-red-700 dark:text-red-300">
           {submitError}
+        </div>
+      )}
+
+      {/* Feature N: non-blocking geocoding warning.
+          Shown when coordinates could not be resolved for the address.
+          The listing still posts — distance sorting simply won't work for it. */}
+      {geocodeWarning && (
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-sm text-amber-700 dark:text-amber-300">
+          ⚠ {geocodeWarning}
         </div>
       )}
 

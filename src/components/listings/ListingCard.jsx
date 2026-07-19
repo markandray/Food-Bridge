@@ -26,27 +26,36 @@ import {
   buildPublicListingPath,
 } from '../../utils/constants';
 
-import {
-  formatDateTime,
-  formatPickupWindow,
-  getExpiryLabel,
-} from '../../utils/dateHelpers';
-
+import { formatDateTime, formatPickupWindow, getExpiryLabel } from '../../utils/dateHelpers';
+import { calculateDistanceKm, formatDistance } from '../../utils/distance';
 import useToast from '../../hooks/useToast';
 
 const ListingCard = memo(({
-  listing,
-  role,
-  onClaim,
-  onComplete,
-  onDelete,
-  onEdit,
-  onRepost,
-  onChat,
-  loading,
+  listing, role, onClaim, onComplete, onDelete, onEdit, onRepost, onChat, loading,
+  ngoLocation,
 }) => {
   const isThisLoading = loading === listing.id;
   const { showSuccess, showError } = useToast();
+
+  // Feature N: distance badge — only shown for NGO role when both the NGO's
+  // browser location and the listing's stored coordinates are available.
+  // Returns null silently when either is missing — no badge rendered.
+  const distanceLabel = (() => {
+    if (role !== ROLES.NGO) return null;
+    if (
+      !ngoLocation?.latitude || !ngoLocation?.longitude ||
+      !listing.location?.latitude || !listing.location?.longitude
+    ) return null;
+
+    const km = calculateDistanceKm(
+      ngoLocation.latitude,
+      ngoLocation.longitude,
+      listing.location.latitude,
+      listing.location.longitude,
+    );
+
+    return formatDistance(km);
+  })();
 
   const statusColor = STATUS_COLORS[listing.status] || 'slate';
   const isAvailable = listing.status === LISTING_STATUS.AVAILABLE;
@@ -123,12 +132,22 @@ const ListingCard = memo(({
             {listing.foodName}
           </h3>
 
-          <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400">
-            <Package className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400">
+              <Package className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
 
-            <span className="font-medium text-emerald-700 dark:text-emerald-400">
-              {listing.quantity} {listing.unit}
-            </span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                {listing.quantity} {listing.unit}
+              </span>
+            </div>
+
+            {/* Feature N: distance badge — hidden when location unavailable */}
+            {distanceLabel && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                <Navigation className="h-3 w-3" />
+                {distanceLabel}
+              </span>
+            )}
           </div>
 
           {/* Feature L: tags — only rendered when present.

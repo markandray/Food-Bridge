@@ -87,11 +87,20 @@ export const createListing = async (listingData) => {
   try {
     const listingsRef = collection(db, COLLECTIONS.LISTINGS);
 
+    // Feature N: location is a plain { latitude, longitude } object or null.
+    // null is written explicitly so the field exists on the document —
+    // makes future queries easier. Old listings without this field are
+    // handled safely via listing.location?.latitude at read time.
+    const location = (
+      listingData.location?.latitude != null &&
+      listingData.location?.longitude != null
+    )
+      ? { latitude: listingData.location.latitude, longitude: listingData.location.longitude }
+      : null;
+
     const docRef = await addDoc(listingsRef, {
       ...listingData,
-      // Ensure tags is always a clean array — guards against undefined if
-      // an older call site doesn't pass tags, and strips any non-allowed values.
-      tags: Array.isArray(listingData.tags) ? listingData.tags : [],
+      location,
       status: LISTING_STATUS.AVAILABLE,
       claimedBy: null,
       claimedByName: null,
@@ -115,6 +124,19 @@ export const updateListing = async (listingId, updates) => {
 
     const sanitized = { ...updates };
 
+    // Feature N: sanitize location — keep only valid coordinate objects.
+    // If location is present but malformed, set to null rather than
+    // writing a broken object to Firestore.
+    if ('location' in sanitized) {
+      const loc = sanitized.location;
+      sanitized.location = (
+        loc?.latitude != null && loc?.longitude != null &&
+        isFinite(loc.latitude) && isFinite(loc.longitude)
+      )
+        ? { latitude: loc.latitude, longitude: loc.longitude }
+        : null;
+    }
+
     const timeFields = ['expiryTime', 'pickupWindowStart', 'pickupWindowEnd'];
     timeFields.forEach((field) => {
       if (sanitized[field] && typeof sanitized[field] === 'string') {
@@ -130,6 +152,7 @@ export const updateListing = async (listingId, updates) => {
     throw error;
   }
 };
+
 
 export const deleteListing = async (listingId) => {
   try {

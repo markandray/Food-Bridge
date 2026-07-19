@@ -14,6 +14,9 @@ const ListingFilters = ({
   showUnit = true,
   showStatus = false,
   showTags = false,
+  showSort = false,
+  showRadius = false,
+  locationAvailable = false,
   statusOptions = [],
 }) => {
   const handleChange = (e) => {
@@ -22,13 +25,16 @@ const ListingFilters = ({
   };
 
   const hasActiveFilters =
-    filters.searchTerm || filters.city || filters.unit || filters.status || selectedTags.length > 0;
+    filters.searchTerm || filters.city || filters.unit || filters.status ||
+    selectedTags.length > 0 || filters.radius || filters.sort;
 
   const clearAll = () => {
     if (filters.searchTerm)    onChange('searchTerm', '');
     if (filters.city)          onChange('city', '');
     if (filters.unit)          onChange('unit', '');
     if (filters.status)        onChange('status', '');
+    if (filters.sort)          onChange('sort', '');
+    if (filters.radius)        onChange('radius', '');
     if (selectedTags.length > 0 && onTagsChange) onTagsChange([]);
   };
 
@@ -99,7 +105,6 @@ const ListingFilters = ({
 
         {showStatus && statusOptions.length > 0 && (
           <div className="relative min-w-[150px]">
-            {/* No icon for status — matches original */}
             <select
               name="status" value={filters.status || ''} onChange={handleChange}
               className={selectClasses.replace('pl-9', 'px-3')}
@@ -111,8 +116,55 @@ const ListingFilters = ({
             </select>
           </div>
         )}
+
+        {/* Feature N: sort dropdown */}
+        {showSort && (
+          <div className="relative min-w-[160px]">
+            <select
+              name="sort"
+              value={filters.sort || ''}
+              onChange={handleChange}
+              className={selectClasses.replace('pl-9', 'px-3')}
+            >
+              <option value="">Default order</option>
+              <option value="nearest" disabled={!locationAvailable}>
+                {locationAvailable ? 'Nearest first' : 'Nearest first (enable location)'}
+              </option>
+              <option value="expiring">Expiring soon</option>
+              <option value="recent">Recently posted</option>
+            </select>
+          </div>
+        )}
+
+        {/* Feature N: radius filter */}
+        {showRadius && (
+          <div className="relative min-w-[160px]">
+            <select
+              name="radius"
+              value={filters.radius || ''}
+              onChange={handleChange}
+              disabled={!locationAvailable}
+              className={`${selectClasses.replace('pl-9', 'px-3')} ${
+                !locationAvailable ? 'opacity-50 cursor-not-allowed' : ''
+              }`}
+            >
+              <option value="">All distances</option>
+              <option value="5">Within 5 km</option>
+              <option value="10">Within 10 km</option>
+              <option value="25">Within 25 km</option>
+              <option value="50">Within 50 km</option>
+            </select>
+          </div>
+        )}
       </div>
-      {showTags && onTagsChange && (
+      {/* Feature N: hint shown when radius filter is visible but location is off */}
+        {showRadius && !locationAvailable && (
+          <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+            Enable location to filter by distance.
+          </p>
+        )}
+
+        {showTags && onTagsChange && (
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
               Filter by tag

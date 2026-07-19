@@ -6,8 +6,9 @@ import { ListingGridSkeleton } from '../common/SkeletonCard';
 
 const ListingGrid = memo(({
   listings, loading, error, role,
-  onClaim, onComplete, onDelete, onEdit, onRepost, onChat,
+  onClaim, onComplete, onDelete, onEdit, onRepost,
   actionLoading,
+  ngoLocation,
   emptyTitle = 'No listings found',
   emptyDescription = 'Try adjusting your filters.',
   onRetry,
@@ -48,6 +49,7 @@ const ListingGrid = memo(({
           onEdit={onEdit}
           onRepost={onRepost}
           onChat={onChat}
+          ngoLocation={ngoLocation}
           loading={actionLoading}
         />
       ))}

@@ -1,6 +1,6 @@
 import useToast from '../../hooks/useToast';
 import { useState, useMemo, useCallback } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Navigation, X } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import useListings from '../../hooks/useListings';
 import useDebounce from '../../hooks/useDebounce';
@@ -9,39 +9,85 @@ import ListingFilters from '../../components/listings/ListingFilters';
 import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
 import { ROLES, DEBOUNCE_DELAY } from '../../utils/constants';
+import { calculateDistanceKm } from '../../utils/distance';
 import Sidebar from '../../components/layout/Sidebar';
+
+// ---------------------------------------------------------------------------
+// Geolocation error code → human-readable message
+// ---------------------------------------------------------------------------
+const GEO_ERRORS = {
+  1: 'Location permission was denied. You can still browse listings normally.',
+  2: 'Your location could not be determined. Please try again.',
+  3: 'Location request timed out. Please try again.',
+};
 
 const BrowseListings = () => {
   const { showSuccess, showError } = useToast();
   const { userProfile } = useAuth();
 
-  // Feature J: determine if this NGO has multiple cities
-  // userProfile.cities is the array written by auth.service.js
-  // Fall back to [userProfile.city] for existing accounts without cities field
+  // ── City setup (Feature J) ───────────────────────────────────────────────
   const userCities = userProfile?.cities?.length
     ? userProfile.cities
     : userProfile?.city ? [userProfile.city] : [];
 
   const isMultiCity = userCities.length > 1;
 
-  const [rawSearch, setRawSearch]         = useState('');
-  const [selectedTags, setSelectedTags]   = useState([]);
-  // Feature J: activeCities tracks which of the NGO's cities are currently shown.
-  // Default: all cities active (show everything across all their cities).
-  const [activeCities, setActiveCities]   = useState(userCities);
-  // Single-city filter for the existing ListingFilters dropdown (non-NGO or single-city)
-  const [filters, setFilters]             = useState({
-    city: isMultiCity ? '' : (userProfile?.city || ''),
-    unit: '',
+  // ── Filter state ─────────────────────────────────────────────────────────
+  const [rawSearch, setRawSearch]       = useState('');
+  const [selectedTags, setSelectedTags] = useState([]);
+  const [activeCities, setActiveCities] = useState(userCities);
+  const [filters, setFilters]           = useState({
+    city:   isMultiCity ? '' : (userProfile?.city || ''),
+    unit:   '',
+    sort:   '',
+    radius: '',
   });
 
   const debouncedSearch                   = useDebounce(rawSearch, DEBOUNCE_DELAY);
   const [actionLoading, setActionLoading] = useState(null);
   const [claimModal, setClaimModal]       = useState({ open: false, listing: null });
 
-  // Build the filters object passed to useListings.
-  // When multi-city: pass cities array, omit city string.
-  // When single-city: pass city string as before.
+  // ── Feature N: NGO geolocation state ────────────────────────────────────
+  // ngoLocation stays client-side only — never written to Firestore.
+  const [ngoLocation, setNgoLocation]       = useState(null);  // { latitude, longitude }
+  const [geoLoading, setGeoLoading]         = useState(false);
+  const [geoError, setGeoError]             = useState('');
+
+  const handleUseLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setGeoError('Geolocation is not supported by your browser.');
+      return;
+    }
+    setGeoLoading(true);
+    setGeoError('');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setNgoLocation({
+          latitude:  position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setGeoLoading(false);
+        showSuccess('Location enabled. Listings now show distances.');
+      },
+      (err) => {
+        setGeoError(GEO_ERRORS[err.code] || 'Could not get your location.');
+        setGeoLoading(false);
+      },
+      { timeout: 10000, maximumAge: 300000 }
+      // maximumAge: reuse a cached position up to 5 min old — avoids
+      // asking the GPS hardware every time the button is clicked.
+    );
+  }, [showSuccess]);
+
+  const handleClearLocation = useCallback(() => {
+    setNgoLocation(null);
+    setGeoError('');
+    // Also reset location-dependent filters so they don't silently
+    // filter out listings after location is cleared.
+    setFilters((prev) => ({ ...prev, sort: prev.sort === 'nearest' ? '' : prev.sort, radius: '' }));
+  }, []);
+
+  // ── Firestore listing filters ────────────────────────────────────────────
   const listingFilters = useMemo(() => {
     if (isMultiCity) {
       return {
@@ -61,17 +107,77 @@ const BrowseListings = () => {
 
   const { listings, loading, error, claimListing } = useListings(listingFilters, 'browse');
 
+  // ── Feature N: enrich listings with distanceKm ──────────────────────────
+  // Derived view models — original listing objects are not mutated.
+  // Runs only when listings array or ngoLocation changes.
+  const listingsWithDistance = useMemo(() => {
+    return listings.map((listing) => {
+      if (
+        !ngoLocation?.latitude || !ngoLocation?.longitude ||
+        !listing.location?.latitude || !listing.location?.longitude
+      ) {
+        return { ...listing, distanceKm: null };
+      }
+      const distanceKm = calculateDistanceKm(
+        ngoLocation.latitude,
+        ngoLocation.longitude,
+        listing.location.latitude,
+        listing.location.longitude
+      );
+      return { ...listing, distanceKm };
+    });
+  }, [listings, ngoLocation]);
+
+  // ── Feature N: radius filtering ──────────────────────────────────────────
+  // Applied client-side after Firestore fetch.
+  // Listings without coordinates remain visible on "All distances" but are
+  // excluded from finite radius filters — never faked.
+  const radiusFilteredListings = useMemo(() => {
+    const radiusKm = filters.radius ? Number(filters.radius) : null;
+    if (!radiusKm || !ngoLocation) return listingsWithDistance;
+    return listingsWithDistance.filter((l) => {
+      if (l.distanceKm === null) return false; // no coords — exclude
+      return l.distanceKm <= radiusKm;
+    });
+  }, [listingsWithDistance, filters.radius, ngoLocation]);
+
+  // ── Feature N: sorting ───────────────────────────────────────────────────
+  const sortedListings = useMemo(() => {
+    const result = [...radiusFilteredListings];
+    if (filters.sort === 'nearest' && ngoLocation) {
+      result.sort((a, b) => {
+        // Listings without coordinates sort to the end
+        if (a.distanceKm === null && b.distanceKm === null) return 0;
+        if (a.distanceKm === null) return 1;
+        if (b.distanceKm === null) return -1;
+        return a.distanceKm - b.distanceKm;
+      });
+    } else if (filters.sort === 'expiring') {
+      result.sort((a, b) => {
+        const aTime = a.expiryTime?.toDate?.() || a.expiryTime || new Date(0);
+        const bTime = b.expiryTime?.toDate?.() || b.expiryTime || new Date(0);
+        return aTime - bTime;
+      });
+    } else if (filters.sort === 'recent') {
+      result.sort((a, b) => {
+        const aTime = a.createdAt?.toDate?.() || a.createdAt || new Date(0);
+        const bTime = b.createdAt?.toDate?.() || b.createdAt || new Date(0);
+        return bTime - aTime;
+      });
+    }
+    // Default: keep the order returned by Firestore (createdAt desc)
+    return result;
+  }, [radiusFilteredListings, filters.sort, ngoLocation]);
+
+  // ── Handlers ─────────────────────────────────────────────────────────────
   const handleFilterChange = useCallback((name, value) => {
     if (name === 'searchTerm') setRawSearch(value);
     else setFilters((prev) => ({ ...prev, [name]: value }));
   }, []);
 
-  // Feature J: toggle a city in/out of the active set
-  // "All" button resets to all user cities
   const handleCityToggle = useCallback((city) => {
     setActiveCities((prev) => {
       if (prev.includes(city)) {
-        // Don't allow deselecting the last city — always show at least one
         if (prev.length === 1) return prev;
         return prev.filter((c) => c !== city);
       }
@@ -85,9 +191,9 @@ const BrowseListings = () => {
 
   const resultLabel = useMemo(() => {
     if (loading) return '';
-    if (listings.length === 0) return 'No listings found';
-    return `${listings.length} listing${listings.length === 1 ? '' : 's'} found`;
-  }, [listings.length, loading]);
+    if (sortedListings.length === 0) return 'No listings found';
+    return `${sortedListings.length} listing${sortedListings.length === 1 ? '' : 's'} found`;
+  }, [sortedListings.length, loading]);
 
   const handleClaimClick = useCallback((listing) => {
     setClaimModal({ open: true, listing });
@@ -107,6 +213,7 @@ const BrowseListings = () => {
     }
   };
 
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="flex">
       <Sidebar />
@@ -115,26 +222,71 @@ const BrowseListings = () => {
 
           {/* Header */}
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-emerald-200  flex items-center justify-center">
-              <Search className="h-6 w-6 text-emerald-500 " />
+            <div className="w-12 h-12 rounded-xl bg-emerald-200 flex items-center justify-center">
+              <Search className="h-6 w-6 text-emerald-500" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-slate-900 ">Browse Listings</h1>
-              <p className="text-slate-600  text-base mt-2">Find surplus food from restaurants near you</p>
+              <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Browse Listings</h1>
+              <p className="text-slate-600 dark:text-slate-400 text-base mt-1">
+                Find surplus food from restaurants near you
+              </p>
             </div>
           </div>
 
-          {/* Feature J: city toggle bar — only shown for multi-city NGOs.
-              Each button toggles that city in/out of activeCities.
-              "All" resets to showing every city the NGO operates in.
-              Single-city NGOs see the normal ListingFilters city dropdown. */}
+          {/* Feature N: location bar */}
+          <div className="mb-4">
+            {!ngoLocation && !geoLoading && (
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={handleUseLocation}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
+                >
+                  <Navigation className="h-4 w-4" />
+                  Use my location
+                </button>
+                <p className="text-xs text-slate-400 dark:text-slate-500">
+                  Use your location to see nearby food donations.
+                </p>
+              </div>
+            )}
+
+            {geoLoading && (
+              <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin inline-block" />
+                Getting your location...
+              </p>
+            )}
+
+            {ngoLocation && !geoLoading && (
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                  <Navigation className="h-4 w-4" />
+                  Location enabled
+                </span>
+                <button
+                  onClick={handleClearLocation}
+                  className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Clear location
+                </button>
+              </div>
+            )}
+
+            {geoError && (
+              <p className="text-sm text-amber-600 dark:text-amber-400 mt-1">
+                {geoError}
+              </p>
+            )}
+          </div>
+
+          {/* Feature J: multi-city toggle */}
           {isMultiCity && (
             <div className="mb-4">
               <div className="flex flex-wrap gap-2 items-center">
                 <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mr-1">
                   Cities:
                 </span>
-                {/* "All" shortcut */}
                 <button
                   onClick={handleSelectAllCities}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border ${
@@ -165,8 +317,7 @@ const BrowseListings = () => {
             </div>
           )}
 
-          {/* Standard filters — city dropdown hidden for multi-city NGOs
-              since city toggling is handled by the pill bar above */}
+          {/* Filters */}
           <div className="mb-6">
             <ListingFilters
               filters={{ ...filters, searchTerm: rawSearch }}
@@ -177,6 +328,9 @@ const BrowseListings = () => {
               showCity={!isMultiCity}
               showUnit
               showTags
+              showSort
+              showRadius
+              locationAvailable={Boolean(ngoLocation)}
             />
           </div>
 
@@ -185,15 +339,22 @@ const BrowseListings = () => {
           )}
 
           <ListingGrid
-            listings={listings} loading={loading} error={error}
-            role={ROLES.NGO} onClaim={handleClaimClick} actionLoading={actionLoading}
+            listings={sortedListings}
+            loading={loading}
+            error={error}
+            role={ROLES.NGO}
+            onClaim={handleClaimClick}
+            actionLoading={actionLoading}
+            ngoLocation={ngoLocation}
             emptyTitle="No available listings"
             emptyDescription={
-              isMultiCity
-                ? `No food available in ${activeCities.join(', ')} right now. Check back soon!`
-                : filters.city
-                  ? `No food available in ${filters.city} right now. Check back soon!`
-                  : 'No food listings available. Try changing your filters.'
+              filters.radius && ngoLocation
+                ? `No food available within ${filters.radius} km of your location. Try a larger radius.`
+                : isMultiCity
+                  ? `No food available in ${activeCities.join(', ')} right now. Check back soon!`
+                  : filters.city
+                    ? `No food available in ${filters.city} right now. Check back soon!`
+                    : 'No food listings available. Try changing your filters.'
             }
           />
 
