@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+test('mobile install metadata, public offline fallback and reconnect', { timeout: 45000 }, async t => {
+  const server = await preview({ preview: { host: '127.0.0.1', port: 5299 } });
+  const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  let browser;
+  t.after(async () => {
+    await browser?.close();
+    server.httpServer.close();
+  });
+  browser = await chromium.launch(existsSync(chrome) ? { executablePath: chrome } : {});
+  const baseURL = server.resolvedUrls.local[0];
+  const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true });
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.locator('input[name=email]').waitFor();
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const manifest = await page.evaluate(async () => {
+    const url = document.querySelector('[rel=manifest]').href;
+    return (await fetch(url)).json();
+  });
+  assert.equal(manifest.display, 'standalone');
+  for (const size of [192, 512]) {
+    const icon = manifest.icons.find(item => item.sizes === size + 'x' + size);
+    assert.equal(await page.evaluate(async src => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return img.naturalWidth;
+    }, icon.src), size);
+  }
+  await context.setOffline(true);
+  await page.getByText(/Listings may be out of date/).waitFor();
+  await page.goto('/requests', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'You’re offline' }).waitFor();
+  const cached = await page.evaluate(async () => {
+    const cache = await caches.open('foodbridge-offline-v1');
+    return (await cache.keys()).map(request => new URL(request.url).pathname).sort();
+  });
+  assert.deepEqual(cached, ['/app-icon.svg', '/offline.html']);
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.locator('input[name=email]').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/login');
+});

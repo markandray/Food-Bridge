@@ -1,5 +1,4 @@
 import { Component } from 'react';
-import { Link } from 'react-router-dom';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { ROUTES } from '../../utils/constants';
 
@@ -57,14 +56,14 @@ class ErrorBoundary extends Component {
                 <RefreshCw className="h-4 w-4" />
                 Try again
               </button>
-              <Link
-                to={ROUTES.HOME}
+              <a
+                href={ROUTES.HOME}
                 onClick={this.handleReset}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-sm"
               >
                 <Home className="h-4 w-4" />
                 Go home
-              </Link>
+              </a>
             </div>
           </div>
         </div>

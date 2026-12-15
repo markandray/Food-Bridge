@@ -11,7 +11,8 @@
     "test": "node --test scripts/ui.test.mjs scripts/recommendations.test.mjs",
     "test:integration": "scripts/node_modules/.bin/firebase emulators:exec --only auth,firestore --project demo-foodbridge \"node --test --test-concurrency=1 functions/expire.test.cjs scripts/phase1.test.mjs scripts/roles.test.mjs\"",
     "build:release": "node scripts/check-release.mjs && vite build",
-    "test:hosting": "scripts/node_modules/.bin/firebase emulators:exec --project demo-foodbridge --only hosting \"node scripts/smoke.mjs http://127.0.0.1:5002\""
+    "test:hosting": "scripts/node_modules/.bin/firebase emulators:exec --project demo-foodbridge --only hosting \"node scripts/smoke.mjs http://127.0.0.1:5002\"",
+    "test:pwa": "node --test scripts/pwa.test.mjs"
   },
   "dependencies": {
     "firebase": "^12.12.0",

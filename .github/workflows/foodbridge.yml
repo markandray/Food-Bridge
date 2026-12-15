@@ -33,9 +33,14 @@ jobs:
           java-version: '21'
       - run: npm ci && npm ci --prefix scripts && npm ci --prefix functions
       - run: npm run lint && npm test && npm run build
+        env:
+          VITE_FIREBASE_API_KEY: demo-key
+          VITE_FIREBASE_PROJECT_ID: demo-foodbridge
+          VITE_FIREBASE_AUTH_DOMAIN: localhost
       - run: scripts/node_modules/.bin/playwright install --with-deps chromium
       - run: npm run test:integration
       - run: npm run test:hosting
+      - run: npm run test:pwa
 
   deploy:
     needs: verify

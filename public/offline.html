@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#047857">
+  <title>Offline · FoodBridge</title>
+  <style>
+    body{margin:0;display:grid;min-height:100dvh;place-items:center;background:#f8fafc;color:#0f172a;font:1rem/1.6 system-ui;text-align:center}
+    main{padding:2rem;max-width:25rem}img{border-radius:1rem}h1{font-size:1.6rem}
+    button{font:inherit;font-weight:600;color:white;background:#047857;border:0;border-radius:.75rem;padding:.8rem 2rem;cursor:pointer}
+    @media(prefers-color-scheme:dark){body{background:#0f172a;color:white}}
+  </style>
+</head>
+<body><main>
+  <img src="/app-icon.svg" width="64" height="64" alt="FoodBridge">
+  <h1>You’re offline</h1>
+  <p>Reconnect to see current donations. Check My Pickups before retrying a claim or collection.</p>
+  <button onclick="location.reload()">Try again</button>
+</main></body>
+</html>
