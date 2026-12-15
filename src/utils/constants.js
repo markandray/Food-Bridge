@@ -34,7 +34,13 @@ export const PICKUP_STATUS = {
   CANCELLED: 'cancelled',
 };
 
+export const CANCELLATION_REASONS = [
+  'Transport unavailable', 'Pickup timing changed', 'Food no longer needed',
+  'Unable to reach restaurant', 'Other',
+];
+
 export const NOTIFICATION_TYPES = {
+  PICKUP_CANCELLED: 'pickup_cancelled',
   LISTING_CLAIMED: 'listing_claimed',
   PICKUP_COMPLETE: 'pickup_complete',
   NEW_MESSAGE:     'new_message',

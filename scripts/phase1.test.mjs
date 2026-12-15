@@ -79,7 +79,15 @@ test('Phase 1 permissions and pickup lifecycle', { timeout: 30000 }, async (t) =
   const first = wins[0].value;
   await denied(getDoc(doc(other.db, 'pickups', first)));
   await denied(updateDoc(doc(winner.db, 'pickups', first), { status: 'cancelled', cancelledAt: serverTimestamp() }));
-  await winner.cancelPickup(first, id);
+  await assert.rejects(winner.cancelPickup(first, id, 'invalid'), /cancellation reason/);
+  await winner.cancelPickup(first, id, 'Transport unavailable');
+  assert.equal((await getDoc(doc(winner.db, 'pickups', first))).data().cancellationReason, 'Transport unavailable');
+  const alert = doc(r.db, 'notifications', 'cancel_' + first);
+  const message = (await getDoc(alert)).data();
+  assert.equal(message.type, 'pickup_cancelled');
+  assert.match(message.message, /Transport unavailable/);
+  await denied(getDoc(doc(other.db, 'notifications', 'cancel_' + first)));
+  await denied(setDoc(doc(winner.db, 'notifications', 'duplicate_' + first), { ...message, createdAt: serverTimestamp() }));
   const second = await other.claimListing(id, other);
   await assert.rejects(winner.cancelPickup(first, id));
   await denied(other.completePickupByNgo(second, id, '000000'));

@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 import { WorkflowError } from '../utils/requestError';
 import { db } from './firebase';
-import { COLLECTIONS, KG_TO_MEALS_RATIO } from '../utils/constants';
+import { COLLECTIONS, KG_TO_MEALS_RATIO, CANCELLATION_REASONS } from '../utils/constants';
 import { createNotification, NOTIFICATION_TYPES } from './notifications.service';
 import { publicListing, publicRef } from './listings.service';
 
@@ -147,8 +147,11 @@ export async function issuePickupCode(id) {
   return code;
 }
 
-async function finishPickup(pickupId, listingId, code) {
+async function finishPickup(pickupId, listingId, code, reason) {
   const completing = code !== null;
+  if (!completing && !CANCELLATION_REASONS.includes(reason)) {
+    throw new WorkflowError('Select a cancellation reason.');
+  }
   const ref = doc(db, COLLECTIONS.PICKUPS, pickupId);
   const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
   const pickup = await runTransaction(db, async (tx) => {
@@ -162,7 +165,14 @@ async function finishPickup(pickupId, listingId, code) {
     const status = completing ? 'completed' : 'available';
     tx.update(ref, completing
       ? { status, completedAt: serverTimestamp(), completedBy: 'ngo', usedCode: code }
-      : { status: 'cancelled', cancelledAt: serverTimestamp() });
+      : { status: 'cancelled', cancelledAt: serverTimestamp(), cancellationReason: reason });
+    if (!completing) {
+      tx.set(doc(db, COLLECTIONS.NOTIFICATIONS, 'cancel_' + pickupId), {
+        userId: p.restaurantId, type: NOTIFICATION_TYPES.PICKUP_CANCELLED,
+        listingId, pickupId, isRead: false, createdAt: serverTimestamp(),
+        message: `${p.ngoName} cancelled the pickup of ${p.foodName}. Reason: ${reason}.`,
+      });
+    }
     tx.update(listingRef, completing
       ? { status, completedAt: serverTimestamp(), activePickupId: null }
       : { status, claimedBy: null, claimedByName: null, claimedAt: null, activePickupId: null });
@@ -180,7 +190,7 @@ async function finishPickup(pickupId, listingId, code) {
   }
 }
 
-export const cancelPickup = (id, listingId) => finishPickup(id, listingId, null);
+export const cancelPickup = (id, listingId, reason = 'Other') => finishPickup(id, listingId, null, reason);
 export function completePickupByNgo(id, listingId, code) {
   if (!/^[0-9]{6}$/.test(code)) throw new WorkflowError('Enter the six-digit pickup code.');
   return finishPickup(id, listingId, code);

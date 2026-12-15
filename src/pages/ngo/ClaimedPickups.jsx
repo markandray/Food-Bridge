@@ -15,7 +15,7 @@ import Spinner from '../../components/common/Spinner';
 import EmptyState from '../../components/common/EmptyState';
 import ChatWindow from '../../components/chat/ChatWindow';
 import MapPreview from '../../components/maps/MapPreview';
-import { ROLES } from '../../utils/constants';
+import { ROLES, CANCELLATION_REASONS } from '../../utils/constants';
 import { formatDateTime, formatPickupWindow } from '../../utils/dateHelpers';
 
 const CountdownTimer = ({ endTime }) => {
@@ -130,8 +130,8 @@ const ClaimedPickups = () => {
     setCancelModal({ open: false, pickup: null });
     setActionLoading(pickup.id);
     try {
-      await cancelPickup(pickup.id, pickup.listingId);
-      showSuccess(`Cancelled pickup of "${pickup.foodName}". The listing is now available again.`);
+      await cancelPickup(pickup.id, pickup.listingId, cancelModal.reason);
+      showSuccess(`Cancelled pickup of "${pickup.foodName}". The restaurant has been notified.`);
     } catch (err) {
       showError(requestError(err, 'Failed to cancel pickup. Please try again.'));
     } finally {
@@ -194,7 +194,7 @@ const ClaimedPickups = () => {
           footer={
             <>
               <Button variant="secondary" onClick={() => setCancelModal({ open: false, pickup: null })}>Keep it</Button>
-              <Button variant="danger" onClick={confirmCancel}>Yes, cancel</Button>
+              <Button variant="danger" disabled={!cancelModal.reason} onClick={confirmCancel}>Yes, cancel</Button>
             </>
           }
         >
@@ -205,7 +205,15 @@ const ClaimedPickups = () => {
                 <p className="font-semibold text-slate-800 dark:text-slate-200">{cancelModal.pickup.foodName}</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">from {cancelModal.pickup.restaurantName}</p>
               </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">The listing will become available for other NGOs to claim.</p>
+              <label className="block text-sm font-medium text-slate-800 dark:text-slate-100">
+                Cancellation reason
+                <select className="mt-2 block w-full rounded-lg border border-slate-300 p-3 dark:bg-slate-800"
+                  value={cancelModal.reason || ''} onChange={event => setCancelModal({ ...cancelModal, reason: event.target.value })}>
+                  <option value="">Choose a reason</option>
+                  {CANCELLATION_REASONS.map(reason => <option key={reason}>{reason}</option>)}
+                </select>
+              </label>
+              <p className="text-sm text-slate-500 dark:text-slate-400">The restaurant will see this reason. Other NGOs can claim the listing if the pickup window is still open.</p>
             </div>
           )}
         </Modal>

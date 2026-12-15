@@ -200,6 +200,7 @@ const PickupHistory = () => {
                         </td>
                         <td className="px-6 py-4">
                           <Badge color={activeTab === 'completed' ? 'blue' : 'red'} dot>{pickup.status}</Badge>
+                          {pickup.cancellationReason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{pickup.cancellationReason}</p>}
                         </td>
                         {activeTab === 'completed' && (
                           <td className="px-6 py-4">

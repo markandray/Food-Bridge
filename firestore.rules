@@ -131,7 +131,9 @@ service cloud.firestore {
         let l = get(ref).data;
         return p.status == 'claimed' && l.status == 'claimed' && l.activePickupId == id
           && l.claimedBy == p.ngoId && l.restaurantId == p.restaurantId
-          && ((d.status == 'cancelled' && uid() == p.ngoId && changed(['status','cancelledAt'])
+          && ((d.status == 'cancelled' && uid() == p.ngoId && changed(['status','cancelledAt','cancellationReason'])
+              && d.get('cancellationReason','Other') in ['Transport unavailable','Pickup timing changed',
+                'Food no longer needed','Unable to reach restaurant','Other']
               && d.cancelledAt == request.time && getAfter(ref).data.status == 'available')
             || (d.status == 'completed' && changed(['status','completedAt','completedBy','usedCode'])
               && d.completedAt == request.time && verified(p,d)
@@ -244,6 +246,13 @@ service cloud.firestore {
       allow create: if signed() && rating(request.resource.data);
     }
     match /notifications/{id} {
+      function validCancellation(d) {
+        let p = getAfter(pickup(d.pickupId)).data;
+        return id == 'cancel_' + d.pickupId && uid() == p.ngoId && d.userId == p.restaurantId
+          && p.status == 'cancelled' && p.cancelledAt == request.time
+          && d.createdAt == request.time && d.isRead == false && d.listingId == p.listingId
+          && d.message == p.ngoName + ' cancelled the pickup of ' + p.foodName + '. Reason: ' + p.cancellationReason + '.';
+      }
       function validAlert(d) {
         let p = get(pickup(d.pickupId)).data;
         return participant(p) && d.userId in [p.restaurantId,p.ngoId] && d.listingId == p.listingId
@@ -254,7 +263,8 @@ service cloud.firestore {
             || (d.type == 'pickup_complete' && p.status == 'completed'));
       }
       allow read, delete: if signed() && resource.data.userId == uid();
-      allow create: if signed() && validAlert(request.resource.data);
+      allow create: if signed() && (request.resource.data.type == 'pickup_cancelled'
+        ? validCancellation(request.resource.data) : validAlert(request.resource.data));
       allow update: if signed() && ((resource.data.userId == uid() && changed(['isRead']) && request.resource.data.isRead == true)
         || (resource.data.type == 'new_message' && changed(['message','isRead','createdAt']) && validAlert(request.resource.data)));
     }
