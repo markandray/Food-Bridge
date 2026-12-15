@@ -10,7 +10,7 @@ service cloud.firestore {
     function changed(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
-    function participant(p) { return signed() && uid() in [p.restaurantId, p.ngoId]; }
+    function participant(p) { return signed() && (uid() == p.restaurantId || uid() == p.ngoId); }
 
     match /users/{id} {
       allow get: if signed() && (uid() == id || role('admin'));
@@ -149,7 +149,7 @@ service cloud.firestore {
       function completion(old,d) {
         let ref = pickup(d.lastPickupId);
         let p = get(ref).data;
-        let kg = p.unit == 'kg' ? float(p.quantity) : 0;
+        let kg = p.unit == 'kg' ? float(p.quantity) : 0.0;
         return participant(p) && p.status == 'claimed' && getAfter(ref).data.status == 'completed'
           && d.completedCount == old.get('completedCount',0) + 1
           && (id == p.restaurantId

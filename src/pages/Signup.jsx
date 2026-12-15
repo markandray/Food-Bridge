@@ -4,7 +4,7 @@ import { Utensils, Mail, Lock, Phone, MapPin, User, AlertCircle, Check } from 'l
 import useAuth from '../hooks/useAuth';
 import { signupUser, getFriendlyAuthError } from '../services/auth.service';
 import { validateSignupForm, isFormValid } from '../utils/validators';
-import { ROLES, ROUTES, CITIES } from '../utils/constants';
+import { dashboardFor, ROUTES, ROLES, CITIES } from '../utils/constants';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import RoleCard from '../components/auth/RoleCard';
@@ -31,7 +31,7 @@ const Signup = () => {
 
   useEffect(() => {
     if (currentUser && role) {
-      navigate(role === ROLES.RESTAURANT ? ROUTES.RESTAURANT_DASHBOARD : ROUTES.NGO_DASHBOARD, { replace: true });
+      navigate(dashboardFor(role), { replace: true });
     }
   }, [currentUser, role, navigate]);
 
@@ -72,7 +72,7 @@ const Signup = () => {
     setSubmitError('');
     try {
       await signupUser(formData);
-      navigate(formData.role === ROLES.RESTAURANT ? ROUTES.RESTAURANT_DASHBOARD : ROUTES.NGO_DASHBOARD, { replace: true });
+      navigate(dashboardFor(formData.role), { replace: true });
     } catch (error) {
       setSubmitError(getFriendlyAuthError(error));
     } finally {

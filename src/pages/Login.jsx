@@ -6,7 +6,7 @@ import { db } from '../services/firebase';
 import useAuth from '../hooks/useAuth';
 import { loginUser, getFriendlyAuthError } from '../services/auth.service';
 import { validateLoginForm, isFormValid } from '../utils/validators';
-import { ROLES, ROUTES, COLLECTIONS } from '../utils/constants';
+import { dashboardFor, ROUTES, COLLECTIONS } from '../utils/constants';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import GoogleButton from '../components/auth/GoogleButton';
@@ -26,9 +26,7 @@ const Login = () => {
 
   useEffect(() => {
     if (currentUser && role) {
-      const destination = role === ROLES.RESTAURANT
-        ? ROUTES.RESTAURANT_DASHBOARD
-        : ROUTES.NGO_DASHBOARD;
+      const destination = dashboardFor(role);
       navigate(destination, { replace: true });
     }
   }, [currentUser, role, navigate]);
@@ -56,9 +54,7 @@ const Login = () => {
       }
       const profile = userSnap.data();
       const from    = location.state?.from?.pathname;
-      const dashboard = profile.role === ROLES.RESTAURANT
-        ? ROUTES.RESTAURANT_DASHBOARD
-        : ROUTES.NGO_DASHBOARD;
+      const dashboard = dashboardFor(profile.role);
       navigate(from || dashboard, { replace: true });
     } catch (error) {
       setSubmitError(getFriendlyAuthError(error));

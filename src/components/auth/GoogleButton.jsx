@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { loginWithGoogle } from '../../services/auth.service';
-import { ROLES, ROUTES } from '../../utils/constants';
+import { dashboardFor, ROUTES } from '../../utils/constants';
 import useToast from '../../hooks/useToast';
 
 const GoogleLogo = () => (
@@ -50,9 +50,7 @@ const GoogleButton = ({ label = 'Continue with Google' }) => {
         navigate(ROUTES.COMPLETE_PROFILE, { replace: true });
       } else {
         const dashboard =
-          userData.role === ROLES.RESTAURANT
-            ? ROUTES.RESTAURANT_DASHBOARD
-            : ROUTES.NGO_DASHBOARD;
+          dashboardFor(userData.role);
         navigate(dashboard, { replace: true });
       }
     } catch (error) {

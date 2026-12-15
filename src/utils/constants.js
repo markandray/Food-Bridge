@@ -152,3 +152,8 @@ export const CITY_LIMITS = {
   MIN: 1,
   MAX: 30,
 };
+export function dashboardFor(role) {
+  if (role === ROLES.ADMIN) return ROUTES.ADMIN_DASHBOARD;
+  if (role === ROLES.RESTAURANT) return ROUTES.RESTAURANT_DASHBOARD;
+  return ROUTES.NGO_DASHBOARD;
+}
