@@ -67,11 +67,7 @@ const AppLayout = () => (
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
-    errorElement: (
-      <AppLayout>
-        <ErrorBoundary />
-      </AppLayout>
-    ),
+    errorElement: <ErrorBoundary routeFailure />,
     children: [
       { path: ROUTES.HOME,   element: <Landing /> },
       { path: ROUTES.LOGIN,  element: <Login />   },

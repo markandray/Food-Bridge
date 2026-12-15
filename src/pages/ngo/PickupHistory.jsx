@@ -32,6 +32,7 @@ const PickupHistory = () => {
 
   useEffect(() => {
     if (!userProfile?.uid || completedPickups.length === 0) return;
+    let active = true;
     const checkRatings = async () => {
       const entries = await Promise.all(
         completedPickups.map(async (pickup) => {
@@ -39,9 +40,10 @@ const PickupHistory = () => {
           return [pickup.id, existing];
         })
       );
-      setRatingMap(Object.fromEntries(entries));
+      if (active) setRatingMap(Object.fromEntries(entries));
     };
     checkRatings();
+    return () => { active = false; };
   }, [userProfile?.uid, completedPickups, hasRatedPickup]);
 
   const stats = useMemo(() => {

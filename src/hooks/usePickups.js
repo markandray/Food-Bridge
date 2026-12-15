@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import useSubscription from './useSubscription';
 import {
   subscribeToNgoPickups,
@@ -14,9 +14,12 @@ const usePickups = (userId, role) => {
     role && userId, subscribe, 'Could not load pickups. Please try again.'
   );
 
-  const activePickups    = pickups.filter((p) => p.status === PICKUP_STATUS.CLAIMED);
-  const completedPickups = pickups.filter((p) => p.status === PICKUP_STATUS.COMPLETED);
-  const cancelledPickups = pickups.filter((p) => p.status === PICKUP_STATUS.CANCELLED);
+  // History pages check ratings when this snapshot changes, not on every render.
+  const { activePickups, completedPickups, cancelledPickups } = useMemo(() => ({
+    activePickups: pickups.filter(p => p.status === PICKUP_STATUS.CLAIMED),
+    completedPickups: pickups.filter(p => p.status === PICKUP_STATUS.COMPLETED),
+    cancelledPickups: pickups.filter(p => p.status === PICKUP_STATUS.CANCELLED),
+  }), [pickups]);
 
   const cancelPickup = cancelPickupService;
   const completePickupByNgo = useCallback(

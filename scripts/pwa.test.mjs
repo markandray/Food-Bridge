@@ -14,6 +14,15 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   });
   browser = await chromium.launch(existsSync(chrome) ? { executablePath: chrome } : {});
   const baseURL = server.resolvedUrls.local[0];
+  // A stale tab can request a chunk removed by a later deployment.
+  const stale = await browser.newPage({ baseURL, serviceWorkers: 'block' });
+  await stale.route('**/assets/Login-*.js', route => route.abort(), { times: 1 });
+  await stale.goto('/login', { waitUntil: 'domcontentloaded' });
+  await stale.getByText('We couldn’t load this page').waitFor({ timeout: 8000 });
+  await stale.getByRole('button', { name: 'Try again' }).click();
+  await stale.locator('input[name=email]').waitFor({ timeout: 8000 });
+  await stale.close();
+
   const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
