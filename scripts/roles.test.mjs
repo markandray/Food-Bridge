@@ -172,5 +172,26 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   await ngo.goto('/ngo/pickup-history');
   await ngo.getByText(foodName, { exact: true }).first().waitFor();
   assert.equal((await db.doc('impact/' + uid).get()).get('completedCount'), 1);
+  await restaurant.setViewportSize({ width: 375, height: 812 });
+  const pdfRequests = [];
+  restaurant.on('request', request => {
+    if (request.url().includes('donationCertificate')) pdfRequests.push(request.url());
+  });
+  await restaurant.goto('/restaurant/donation-history');
+  await restaurant.getByText('1 donation will be included').waitFor();
+  assert.equal(pdfRequests.length, 0);
+  assert.ok(await restaurant.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const month = restaurant.getByLabel('Month', { exact: true });
+  const currentMonth = await month.inputValue();
+  await month.selectOption(currentMonth === '1' ? '2' : '1');
+  const download = restaurant.getByRole('button', { name: /Download PDF/ });
+  assert.ok(await download.isDisabled());
+  await month.selectOption(currentMonth);
+  const pending = restaurant.waitForEvent('download');
+  await download.click();
+  const pdf = await pending;
+  assert.match(pdf.suggestedFilename(), /^FoodBridge_Certificate_.*\.pdf$/);
+  assert.equal(await pdf.failure(), null);
+  assert.ok(pdfRequests.length > 0);
   assert.deepEqual(failures, []);
 });

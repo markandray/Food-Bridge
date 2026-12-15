@@ -15,7 +15,6 @@ import StarRating from '../../components/common/StarRating';
 import { ROLES, RATING_LIMITS } from '../../utils/constants';
 import { formatDateTime } from '../../utils/dateHelpers';
 import { exportToCSV } from '../../utils/csvExport';
-import { generateDonationCertificate } from '../../utils/pdf/donationCertificate';
 
 const DonationHistory = () => {
   const { userProfile }                                          = useAuth();
@@ -90,15 +89,16 @@ const DonationHistory = () => {
   const handleDownloadCertificate = async () => {
     setCertGenerating(true);
     try {
-      await generateDonationCertificate(
+      const { generateDonationCertificate } = await import('../../utils/pdf/donationCertificate');
+      generateDonationCertificate(
         certPickups,
         { name: userProfile?.name, city: userProfile?.city, uid: userProfile?.uid },
         certMonth,
-        certYear,
-        null // logoBase64 — pass a base64 string here when logo export is ready
+        certYear
       );
     } catch (err) {
       console.error('Certificate generation failed:', err);
+      showError('Could not create the PDF. Check your connection and try again.');
     } finally {
       setCertGenerating(false);
     }
@@ -150,8 +150,8 @@ const DonationHistory = () => {
             <History className="h-6 w-6 text-teal-700 dark:text-teal-500" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-slate-900">Donation History</h1>
-            <p className="text-slate-600 text-base mt-2">Your complete record of completed food donations</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">Donation History</h1>
+            <p className="text-slate-600 dark:text-slate-300 text-sm mt-1">Review completed donations and download monthly certificates.</p>
           </div>
         </div>
 
@@ -173,7 +173,7 @@ const DonationHistory = () => {
             <div>
               <h3 className="font-semibold text-slate-800 dark:text-slate-100">Donation Certificate</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Download a PDF certificate of your impact for CSR documentation
+                Choose a month to export completed donations as a PDF.
               </p>
             </div>
           </div>
@@ -181,9 +181,11 @@ const DonationHistory = () => {
           <div className="flex flex-wrap items-end gap-3">
             {/* Month selector */}
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Month</label>
+              <label htmlFor="certMonth" className="text-xs font-medium text-slate-600 dark:text-slate-400">Month</label>
               <div className="relative">
                 <select
+                  id="certMonth"
+                  disabled={certGenerating}
                   value={certMonth}
                   onChange={(e) => setCertMonth(Number(e.target.value))}
                   className="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
@@ -198,9 +200,11 @@ const DonationHistory = () => {
 
             {/* Year selector */}
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Year</label>
+              <label htmlFor="certYear" className="text-xs font-medium text-slate-600 dark:text-slate-400">Year</label>
               <div className="relative">
                 <select
+                  id="certYear"
+                  disabled={certGenerating}
                   value={certYear}
                   onChange={(e) => setCertYear(Number(e.target.value))}
                   className="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
@@ -220,16 +224,17 @@ const DonationHistory = () => {
               icon={Award}
               onClick={handleDownloadCertificate}
               loading={certGenerating}
-              disabled={loading || certGenerating}
+              disabled={loading || certGenerating || !certPickups.length || Boolean(error)}
+              className="w-full sm:w-auto"
             >
               {certGenerating
                 ? 'Generating...'
-                : `Download Certificate · ${MONTH_NAMES[certMonth]} ${certYear}`}
+                : `Download PDF · ${MONTH_NAMES[certMonth]} ${certYear}`}
             </Button>
 
             {/* Preview of how many pickups will be in the certificate */}
-            {!loading && (
-              <p className="text-xs text-slate-400 dark:text-slate-500 self-end pb-2">
+            {!loading && !error && (
+              <p role="status" className="text-sm text-slate-600 dark:text-slate-300 self-end pb-2">
                 {certPickups.length === 0
                   ? `No donations in ${MONTH_NAMES[certMonth]} ${certYear}`
                   : `${certPickups.length} donation${certPickups.length !== 1 ? 's' : ''} will be included`}
@@ -240,7 +245,7 @@ const DonationHistory = () => {
 
         {/* Table card */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap gap-3 items-center justify-between">
             <h3 className="font-semibold text-slate-800 dark:text-slate-100">All Completed Donations</h3>
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-500 dark:text-slate-400">{completedPickups.length} total</span>
