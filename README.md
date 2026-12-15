@@ -396,18 +396,35 @@ Signed-in users can browse listings, including pickup addresses. Anonymous links
 
 ### Local tests
 
-Use Node 24, the Firebase CLI and a compatible Java runtime. From the repository root run
+Use a recent Node 22 release (22.15 or later) and Java 21. The scripts lockfile supplies the Firebase CLI and Playwright.
 
 ```sh
 npm ci
+npm ci --prefix scripts
+npm ci --prefix functions
+scripts/node_modules/.bin/playwright install chromium
 npm run lint
 npm test
 npm run build
-npm ci --prefix scripts
-firebase emulators:exec --only firestore --project demo-foodbridge "node --test scripts/phase1.test.mjs"
+npm run test:integration
+npm run test:hosting
 ```
 
-The UI tests run in jsdom without Firebase. The Firestore tests connect only to loopback using a demo project. They exercise real service functions with simulated identities.
+The integration command starts local Auth and Firestore emulators for `demo-foodbridge`. It runs expiration and security tests, then browser sessions for all three roles. Hosting checks use the built `dist` directory on port 5002. No production credentials are needed.
+
+### Scheduled expiration
+
+The scheduled function in `functions/index.cjs` runs every five minutes in UTC. It scans the status and expiry index in pages of 50. A transaction rechecks availability and expiry before updating both the source listing and its public copy. Claims are rejected after expiry even while the scheduled job is pending. Monitor the function logs for failed runs. The job requires billing-enabled Firebase, Cloud Functions and Cloud Scheduler. Confirm the function region and runtime service account access to Firestore before deploying.
+
+### Automated checks and production release
+
+The [FoodBridge workflow](.github/workflows/foodbridge.yml) runs checks on pull requests and pushes to main. Production releases require a manual run on main with the release checkbox selected. Configure branch restrictions and reviewers on the GitHub `production` environment.
+
+1. Enable email/password and Google sign-in in Firebase Authentication and authorize the hosting domain. Set up Firestore, Firebase Hosting and the scheduled function prerequisites.
+2. Set environment variables `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` and `VITE_FIREBASE_APP_ID` from the target web app. Maps is optional. The workflow derives `VITE_FIREBASE_PROJECT_ID` from the target. For a local release build, export `FIREBASE_PROJECT_ID` and set all six Vite fields in `.env.production.local`.
+3. Configure Google Workload Identity Federation for this repository and production environment. Set `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT` as environment variables. Grant the deployment identity access to deploy hosting, indexes, rules and the named function and to act as its runtime identity. Keep service account keys out of the frontend.
+4. Compare existing indexes with [firestore.indexes.json](firestore.indexes.json). Provision required indexes ahead of cutover and wait until they are ready. Complete the migration below for existing installations.
+5. Run the release workflow. It validates the web app settings, builds, deploys and checks the default Hosting URL for deep links, security headers and the entry script. Confirm a real sign-in and check the first scheduled job in Firebase. A failed smoke test does not roll back the release. If needed, restore the previous compatible Hosting release, rules and function together.
 
 ### Existing Firebase projects
 
@@ -415,7 +432,7 @@ Use a trusted workstation with Application Default Credentials. Keep privileged 
 
 1. Pause application writes during cutover. Run `node scripts/admin.mjs migrate PROJECT_ID` without flags for a read-only report. Resolve any duplicate, missing or inconsistent active pickups before proceeding.
 2. Run `node scripts/admin.mjs migrate PROJECT_ID --apply` to backfill directory profiles, public listing copies and active pickup IDs. Writes are sequential and can be rerun after interruption. Historical impact totals are preserved.
-3. Deploy the rules with `firebase deploy --only firestore:rules --project PROJECT_ID` and release the matching frontend together. Older clients make separate writes that these rules reject. Verify anonymous links, profile creation and the pickup flow before reopening writes.
+3. Run the production release described above. Older clients make separate writes that these rules reject. Verify anonymous links, profile creation and the pickup flow before reopening writes.
 
 ### Administrator provisioning
 
@@ -427,6 +444,7 @@ Use a dedicated account with verified email and an existing FoodBridge profile. 
 
 | Collection | Field 1 | Field 2 | Used By |
 |---|---|---|---|
+| `listings` | `status` ASC | `expiryTime` ASC | Scheduled expiration |
 | `listings` | `restaurantId` ASC | `createdAt` DESC | ManageListings, Restaurant Dashboard |
 | `listings` | `city` ASC | `createdAt` DESC | BrowseListings, NGO Dashboard |
 | `listings` | `city` IN | `createdAt` DESC | Multi-city NGO browse |
