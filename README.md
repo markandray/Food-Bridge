@@ -22,7 +22,7 @@ FoodBridge eliminates that coordination gap with a live, mobile-friendly platfor
 - Tag listings with food categories (Veg, Non-Veg, Jain, Dairy-Free, Cooked, Packed, Bakery, Fruits, Rice, Snacks)
 - Coordinates are automatically geocoded from the pickup address and stored for NGO distance sorting
 - See in real time when an NGO claims a listing — the NGO's name appears on the card
-- Mark a claimed listing as "Completed" once food is collected
+- Generate a QR code and six-digit code for the assigned NGO at handoff
 - Manage all listings with live status filters (Available / Claimed / Completed / Expired)
 - **Post Again** — repost a completed or expired listing with food details pre-filled; set fresh times before re-submitting
 - **Edit listings** — update any available listing; coordinates refresh automatically on save
@@ -41,7 +41,7 @@ FoodBridge eliminates that coordination gap with a live, mobile-friendly platfor
 - Claim a listing in one click — confirmation modal before committing
 - View active claimed pickups with a **live countdown timer** ticking to the pickup window close
 - See the full pickup address and an embedded map preview after claiming
-- Mark a pickup as "Collected" directly from the Claimed Pickups page
+- Scan a QR photo or type the restaurant’s code to verify collection in My Pickups
 - Cancel a claim if needed — listing immediately returns to the available pool
 - **Real-time pickup chat** — coordinate pickup logistics directly with the restaurant
 - Tabbed pickup history: Completed and Cancelled with aggregate stats, CSV export, and restaurant ratings per tab
@@ -412,19 +412,21 @@ npm run test:hosting
 
 The integration command starts local Auth and Firestore emulators for `demo-foodbridge`. It runs expiration and security tests, then browser sessions for all three roles. Hosting checks use the built `dist` directory on port 5002. No production credentials are needed.
 
-### Scheduled expiration
+### Pickup verification and free-tier operation
 
-The scheduled function in `functions/index.cjs` runs every five minutes in UTC. It scans the status and expiry index in pages of 50. A transaction rechecks availability and expiry before updating both the source listing and its public copy. Claims are rejected after expiry even while the scheduled job is pending. Monitor the function logs for failed runs. The job requires billing-enabled Firebase, Cloud Functions and Cloud Scheduler. Confirm the function region and runtime service account access to Firestore before deploying.
+The restaurant generates a code under Manage Listings. Show it in person at handoff. The assigned NGO scans the QR image locally or enters the six digits in My Pickups and confirms collection. Codes expire after ten minutes by Firestore server time. Replacing a code invalidates the old one. Only the assigned NGO can complete the pickup, once. An expired code can be replaced. A shared code establishes possession, not physical presence. There is no server-side attempt throttling.
+
+Keep Firebase billing disabled. Hosting, Firestore rules and indexes are the only deployment targets. No SMS, external QR service or paid scheduler is used. The scheduler prototype in `functions/` is excluded from deployment. Open clients hide expired listings on refresh and the rules reject expired claims even when no client has marked a listing expired. Free quotas can limit availability.
 
 ### Automated checks and production release
 
 The [FoodBridge workflow](.github/workflows/foodbridge.yml) runs checks on pull requests and pushes to main. Production releases require a manual run on main with the release checkbox selected. Configure branch restrictions and reviewers on the GitHub `production` environment.
 
-1. Enable email/password and Google sign-in in Firebase Authentication and authorize the hosting domain. Set up Firestore, Firebase Hosting and the scheduled function prerequisites.
+1. Enable email/password and Google sign-in in Firebase Authentication and authorize the hosting domain. Set up Firestore and Firebase Hosting.
 2. Set environment variables `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` and `VITE_FIREBASE_APP_ID` from the target web app. Maps is optional. The workflow derives `VITE_FIREBASE_PROJECT_ID` from the target. For a local release build, export `FIREBASE_PROJECT_ID` and set all six Vite fields in `.env.production.local`.
-3. Configure Google Workload Identity Federation for this repository and production environment. Set `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT` as environment variables. Grant the deployment identity access to deploy hosting, indexes, rules and the named function and to act as its runtime identity. Keep service account keys out of the frontend.
+3. Configure Google Workload Identity Federation for this repository and production environment. Set `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT` as environment variables. Grant the deployment identity access to deploy hosting, indexes and rules. Keep service account keys out of the frontend.
 4. Compare existing indexes with [firestore.indexes.json](firestore.indexes.json). Provision required indexes ahead of cutover and wait until they are ready. Complete the migration below for existing installations.
-5. Run the release workflow. It validates the web app settings, builds, deploys and checks the default Hosting URL for deep links, security headers and the entry script. Confirm a real sign-in and check the first scheduled job in Firebase. A failed smoke test does not roll back the release. If needed, restore the previous compatible Hosting release, rules and function together.
+5. Run the release workflow. It validates the web app settings, builds, deploys and checks the default Hosting URL for deep links, security headers and the entry script. Confirm a real sign-in. A failed smoke test does not roll back the release. If needed, restore the previous compatible Hosting release and rules together.
 
 ### Existing Firebase projects
 
@@ -444,7 +446,7 @@ Use a dedicated account with verified email and an existing FoodBridge profile. 
 
 | Collection | Field 1 | Field 2 | Used By |
 |---|---|---|---|
-| `listings` | `status` ASC | `expiryTime` ASC | Scheduled expiration |
+| `listings` | `status` ASC | `expiryTime` ASC | Expiration query (emulator only) |
 | `listings` | `restaurantId` ASC | `createdAt` DESC | ManageListings, Restaurant Dashboard |
 | `listings` | `city` ASC | `createdAt` DESC | BrowseListings, NGO Dashboard |
 | `listings` | `city` IN | `createdAt` DESC | Multi-city NGO browse |

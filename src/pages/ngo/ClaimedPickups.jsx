@@ -1,3 +1,4 @@
+import { VerifyPickup } from '../../components/PickupVerification';
 import { requestError } from '../../utils/requestError';
 import { useState, useEffect, useCallback } from 'react';
 import { Package, Clock, MapPin, CheckCircle, X, Navigation, MessageCircle } from 'lucide-react';
@@ -111,7 +112,7 @@ const PickupCard = ({ pickup, onComplete, onCancel, onChat, actionLoading }) => 
 
       <div className="flex flex-col gap-2 mt-auto">
         <Button variant="primary" size="sm" fullWidth loading={isLoading} onClick={() => onComplete(pickup)} icon={CheckCircle}>
-          Mark as Collected
+          Verify pickup
         </Button>
         <Button variant="ghost" size="sm" fullWidth onClick={() => onChat(pickup)} icon={MessageCircle}>
           Coordinate Pickup
@@ -138,18 +139,11 @@ const ClaimedPickups = () => {
   const handleCancelClick   = useCallback((pickup) => { setCancelModal({ open: true, pickup }); }, []);
   const handleChatClick     = useCallback((pickup) => { setChatModal({ open: true, pickup }); }, []);
 
-  const confirmComplete = async () => {
+  const confirmComplete = async (code) => {
     const { pickup } = completeModal;
+    await completePickupByNgo(pickup, code);
     setCompleteModal({ open: false, pickup: null });
-    setActionLoading(pickup.id);
-    try {
-      await completePickupByNgo(pickup);
-      showSuccess(`"${pickup.foodName}" marked as collected! Great work 🎉`);
-    } catch (err) {
-      showError(requestError(err, 'Failed to complete pickup. Please try again.'));
-    } finally {
-      setActionLoading(null);
-    }
+    showSuccess(`"${pickup.foodName}" collected and verified.`);
   };
 
   const confirmCancel = async () => {
@@ -183,7 +177,7 @@ const ClaimedPickups = () => {
 
         {activePickups.length > 0 && (
           <div className="mb-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4 text-sm text-blue-700 dark:text-blue-300">
-            <strong>Once you've collected the food</strong>, tap <strong>"Mark as Collected"</strong> to confirm the pickup and update your impact stats.
+            <strong>Once you've collected the food</strong>, tap <strong>"Verify pickup"</strong> to confirm the pickup and update your impact stats.
           </div>
         )}
 
@@ -211,28 +205,9 @@ const ClaimedPickups = () => {
           </div>
         )}
 
-        {/* Confirm collection modal */}
-        <Modal isOpen={completeModal.open} onClose={() => setCompleteModal({ open: false, pickup: null })} title="Confirm Collection"
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setCompleteModal({ open: false, pickup: null })}>Not yet</Button>
-              <Button variant="primary" onClick={confirmComplete}>Yes, I've collected it</Button>
-            </>
-          }
-        >
-          {completeModal.pickup && (
-            <div className="space-y-3">
-              <p className="text-slate-600 dark:text-slate-300">Confirm that you have physically collected:</p>
-              <div className="bg-slate-50 dark:bg-slate-700/50 rounded-xl p-4 space-y-1">
-                <p className="font-semibold text-slate-800 dark:text-slate-200">{completeModal.pickup.foodName}</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {completeModal.pickup.quantity} {completeModal.pickup.unit} from{' '}
-                  <span className="font-medium text-slate-700 dark:text-slate-300">{completeModal.pickup.restaurantName}</span>
-                </p>
-              </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">This will update your impact stats and notify the restaurant.</p>
-            </div>
-          )}
+        <Modal isOpen={completeModal.open} title="Verify pickup"
+          onClose={() => setCompleteModal({ open: false, pickup: null })}>
+          {completeModal.pickup && <VerifyPickup pickup={completeModal.pickup} onVerify={confirmComplete} />}
         </Modal>
 
         {/* Cancel pickup modal */}

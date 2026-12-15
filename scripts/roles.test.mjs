@@ -8,7 +8,7 @@ import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
-test('admin verifies NGO, restaurant posts, NGO claims and restaurant completes', { timeout: 120000 }, async t => {
+test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { timeout: 120000 }, async t => {
   assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8080');
   assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099');
   const projectId = 'demo-foodbridge';
@@ -87,9 +87,17 @@ test('admin verifies NGO, restaurant posts, NGO claims and restaurant completes'
   await button(ngo, 'Yes, claim this pickup').click();
   await ngo.getByText(/Head to My Pickups/).waitFor();
   await restaurant.goto('/restaurant/manage-listings');
-  await button(restaurant, 'Mark Complete').click();
-  await button(restaurant, 'Confirm pickup completed').click();
-  await restaurant.getByText(/Pickup marked as complete!/).waitFor();
+  await button(restaurant, 'Show pickup code').click();
+  await button(restaurant, 'Generate code').click();
+  const code = await restaurant.getByLabel('Handoff code').innerText();
+  assert.match(code, /^[0-9]{6}$/);
+  const qr = await restaurant.locator('svg[aria-label="Pickup QR code"]').screenshot();
+  await ngo.goto('/ngo/claimed-pickups');
+  await button(ngo, 'Verify pickup').click();
+  await ngo.locator('input[type=file]').setInputFiles({ name: 'pickup.png', mimeType: 'image/png', buffer: qr });
+  await ngo.waitForFunction(expected => document.querySelector('input[pattern]')?.value === expected, code);
+  await button(ngo, 'Confirm collection').click();
+  await ngo.getByText(/collected and verified/).waitFor();
   await ngo.goto('/ngo/pickup-history');
   await ngo.getByText(foodName, { exact: true }).first().waitFor();
   assert.equal((await db.doc('impact/' + uid).get()).get('completedCount'), 1);

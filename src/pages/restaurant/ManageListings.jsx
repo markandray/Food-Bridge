@@ -1,4 +1,5 @@
-import { requestError, WorkflowError } from '../../utils/requestError';
+import { PickupCode } from '../../components/PickupVerification';
+import { requestError } from '../../utils/requestError';
 import { useState, useCallback, useMemo } from 'react';
 import { ClipboardList } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -39,7 +40,7 @@ const ManageListings = () => {
   // Chat needs the pickup document (which holds pickupId) for claimed listings.
   // We already subscribe to restaurant pickups here so no extra Firestore
   // reads are needed — activePickups is a derived slice from the same listener.
-  const { activePickups, completePickup } = usePickups(userProfile?.uid, ROLES.RESTAURANT);
+  const { activePickups } = usePickups(userProfile?.uid, ROLES.RESTAURANT);
 
   const [chatModal, setChatModal] = useState({ open: false, pickupId: null, label: '' });
 
@@ -108,21 +109,7 @@ const ManageListings = () => {
     }
   };
 
-  const confirmComplete = async () => {
-    const { listingId } = completeModal;
-    setCompleteModal({ open: false, listingId: null });
-    setActionLoading(listingId);
-    try {
-      const pickup = activePickups.find((item) => item.listingId === listingId);
-      if (!pickup) throw new WorkflowError('No active pickup found. Refresh and try again.');
-      await completePickup(pickup);
-      showSuccess('Pickup marked as complete! Your impact stats have been updated.');
-    } catch (err) {
-      showError(requestError(err, 'Failed to mark as complete.'));
-    } finally {
-      setActionLoading(null);
-    }
-  };
+  const handoff = activePickups.find(p => p.listingId === completeModal.listingId);
 
   const confirmEdit = async (formData) => {
     const listingId = editModal.listing.listingId ?? editModal.listing.id;
@@ -206,21 +193,10 @@ const ManageListings = () => {
           </p>
         </Modal>
 
-        {/* Complete modal */}
-        <Modal
-          isOpen={completeModal.open}
-          onClose={() => setCompleteModal({ open: false, listingId: null })}
-          title="Mark as Completed"
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setCompleteModal({ open: false, listingId: null })}>Cancel</Button>
-              <Button variant="primary" onClick={confirmComplete}>Confirm pickup completed</Button>
-            </>
-          }
-        >
-          <p className="text-slate-600 dark:text-slate-300">
-            Confirm that the NGO has collected this food. This will update both parties' impact stats.
-          </p>
+        <Modal isOpen={completeModal.open} title="Pickup verification"
+          onClose={() => setCompleteModal({ open: false, listingId: null })}>
+          {handoff ? <PickupCode key={handoff.id} pickup={handoff} /> :
+            <p className="text-slate-500">No active pickup. Check the listing status.</p>}
         </Modal>
 
         {/* Edit modal */}

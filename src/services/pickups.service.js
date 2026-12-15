@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   runTransaction,
+  setDoc,
   increment,
   query,
   where,
@@ -111,7 +112,17 @@ function recordImpact(tx, pickup, pickupId) {
   }, { merge: true });
 }
 
-async function finishPickup(pickupId, listingId, completedBy) {
+export async function issuePickupCode(id) {
+  const random = new Uint32Array(1);
+  // Reject the incomplete last range to give each six-digit value equal odds.
+  do { crypto.getRandomValues(random); } while (random[0] >= 4294000000);
+  const code = String(random[0] % 1000000).padStart(6, '0');
+  await setDoc(doc(db, 'pickupCodes', id), { code, issuedAt: serverTimestamp() });
+  return code;
+}
+
+async function finishPickup(pickupId, listingId, code) {
+  const completing = code !== null;
   const ref = doc(db, COLLECTIONS.PICKUPS, pickupId);
   const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
   const pickup = await runTransaction(db, async (tx) => {
@@ -122,20 +133,20 @@ async function finishPickup(pickupId, listingId, completedBy) {
         listing.claimedBy !== p.ngoId || listing.restaurantId !== p.restaurantId) {
       throw new WorkflowError('This pickup is no longer active.');
     }
-    const status = completedBy ? 'completed' : 'available';
-    tx.update(ref, completedBy
-      ? { status, completedAt: serverTimestamp(), completedBy }
+    const status = completing ? 'completed' : 'available';
+    tx.update(ref, completing
+      ? { status, completedAt: serverTimestamp(), completedBy: 'ngo', usedCode: code }
       : { status: 'cancelled', cancelledAt: serverTimestamp() });
-    tx.update(listingRef, completedBy
+    tx.update(listingRef, completing
       ? { status, completedAt: serverTimestamp(), activePickupId: null }
       : { status, claimedBy: null, claimedByName: null, claimedAt: null, activePickupId: null });
     tx.set(publicRef(listingId), { ...publicListing(listing), status });
-    if (completedBy) recordImpact(tx, p, pickupId);
-    systemMessage(tx, ref, completedBy ? 'completed' : 'cancelled',
-      completedBy ? 'Pickup marked as completed.' : 'Pickup cancelled.');
+    if (completing) recordImpact(tx, p, pickupId);
+    systemMessage(tx, ref, completing ? 'completed' : 'cancelled',
+      completing ? 'Pickup marked as completed.' : 'Pickup cancelled.');
     return p;
   });
-  if (completedBy) {
+  if (completing) {
     await Promise.all([pickup.restaurantId, pickup.ngoId].map((uid) =>
       createNotification(uid, NOTIFICATION_TYPES.PICKUP_COMPLETE,
         `Pickup of "${pickup.foodName}" from ${pickup.restaurantName} by ${pickup.ngoName} is complete.`,
@@ -144,5 +155,7 @@ async function finishPickup(pickupId, listingId, completedBy) {
 }
 
 export const cancelPickup = (id, listingId) => finishPickup(id, listingId, null);
-export const completePickup = (id, listingId) => finishPickup(id, listingId, 'restaurant');
-export const completePickupByNgo = (id, listingId) => finishPickup(id, listingId, 'ngo');
+export function completePickupByNgo(id, listingId, code) {
+  if (!/^[0-9]{6}$/.test(code)) throw new WorkflowError('Enter the six-digit pickup code.');
+  return finishPickup(id, listingId, code);
+}

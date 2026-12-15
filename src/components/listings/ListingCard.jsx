@@ -300,7 +300,7 @@ const ListingCard = memo(({
                 onClick={() => onComplete(listing.id)}
                 icon={CheckCircle}
               >
-                Mark Complete
+                Show pickup code
               </Button>
 
               {onChat && (

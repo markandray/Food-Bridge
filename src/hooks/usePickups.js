@@ -4,7 +4,6 @@ import {
   subscribeToNgoPickups,
   subscribeToRestaurantPickups,
   cancelPickup as cancelPickupService,
-  completePickup as completePickupService,
   completePickupByNgo as completePickupByNgoService,
 } from '../services/pickups.service';
 import { ROLES, PICKUP_STATUS } from '../utils/constants';
@@ -20,11 +19,8 @@ const usePickups = (userId, role) => {
   const cancelledPickups = pickups.filter((p) => p.status === PICKUP_STATUS.CANCELLED);
 
   const cancelPickup = cancelPickupService;
-  const completePickup = useCallback(
-    (pickup) => completePickupService(pickup.id, pickup.listingId), []
-  );
   const completePickupByNgo = useCallback(
-    (pickup) => completePickupByNgoService(pickup.id, pickup.listingId), []
+    (pickup, code) => completePickupByNgoService(pickup.id, pickup.listingId, code), []
   );
 
   return {
@@ -35,7 +31,6 @@ const usePickups = (userId, role) => {
     loading,
     error,
     cancelPickup,
-    completePickup,
     completePickupByNgo,
   };
 };

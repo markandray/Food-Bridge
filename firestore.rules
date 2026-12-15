@@ -94,7 +94,22 @@ service cloud.firestore {
       allow delete: if role('restaurant') && uid() == resource.data.restaurantId
         && resource.data.status in ['available','expired'];
     }
+    // Private to the issuing restaurant. The NGO can only submit a guess at handoff.
+    match /pickupCodes/{id} {
+      function canIssue(d) {
+        let p = get(pickup(id)).data;
+        return p.restaurantId == uid() && p.status == 'claimed'
+          && d.keys().hasOnly(['code','issuedAt']) && d.code.matches('^[0-9]{6}$')
+          && d.issuedAt == request.time;
+      }
+      allow create, update: if signed() && canIssue(request.resource.data);
+    }
     match /pickups/{id} {
+      function verified(p,d) {
+        let proof = get(/databases/$(database)/documents/pickupCodes/$(id)).data;
+        return uid() == p.ngoId && d.completedBy == 'ngo' && d.usedCode == proof.code
+          && request.time < proof.issuedAt + duration.value(10, 'm');
+      }
       function fresh(p) {
         let ref = listing(p.listingId);
         let l = get(ref).data;
@@ -116,8 +131,8 @@ service cloud.firestore {
           && l.claimedBy == p.ngoId && l.restaurantId == p.restaurantId
           && ((d.status == 'cancelled' && uid() == p.ngoId && changed(['status','cancelledAt'])
               && d.cancelledAt == request.time && getAfter(ref).data.status == 'available')
-            || (d.status == 'completed' && changed(['status','completedAt','completedBy'])
-              && d.completedAt == request.time && d.completedBy == (uid() == p.ngoId ? 'ngo' : 'restaurant')
+            || (d.status == 'completed' && changed(['status','completedAt','completedBy','usedCode'])
+              && d.completedAt == request.time && verified(p,d)
               && getAfter(ref).data.status == 'completed'));
       }
       allow read: if participant(resource.data);

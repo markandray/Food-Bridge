@@ -20,15 +20,6 @@
       "port": 5002
     }
   },
-  "functions": {
-    "source": "functions",
-    "ignore": [
-      "node_modules",
-      ".git",
-      "*.test.cjs",
-      "*.log"
-    ]
-  },
   "hosting": {
     "public": "dist",
     "ignore": [

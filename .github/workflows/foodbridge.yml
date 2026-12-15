@@ -67,5 +67,5 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
-      - run: scripts/node_modules/.bin/firebase deploy --non-interactive --project "$FIREBASE_PROJECT_ID" --only firestore:rules,firestore:indexes,functions:expireListings,hosting
+      - run: scripts/node_modules/.bin/firebase deploy --non-interactive --project "$FIREBASE_PROJECT_ID" --only firestore:rules,firestore:indexes,hosting
       - run: node scripts/smoke.mjs "https://$FIREBASE_PROJECT_ID.web.app"
