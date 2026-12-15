@@ -218,7 +218,7 @@ foodbridge/
 │   │   ├── impact.service.js        # getImpactStats
 │   │   ├── listings.service.js      # subscribeToListings, createListing, updateListing, deleteListing, getPublicListing
 │   │   ├── notifications.service.js # createNotification, subscribeToNotifications, markNotificationRead, markAllRead, upsertMessageNotification
-│   │   ├── pickups.service.js       # claimListing, subscribeToNgoPickups, subscribeToRestaurantPickups, cancelPickup, completePickup, completePickupByNgo
+│   │   ├── pickups.service.js       # claimListing, subscribeToNgoPickups, subscribeToRestaurantPickups, cancelPickup, issuePickupCode, completePickupByNgo
 │   │   └── ratings.service.js       # submitRating, hasRatedPickup, getRatingsForUser
 │   ├── utils/
 │   │   ├── constants.js             # COLLECTIONS, ROLES, LISTING_STATUS, PICKUP_STATUS, FOOD_UNITS, FOOD_TAGS, CITIES, ROUTES, buildPublicListingPath, STATUS_COLORS, KG_TO_MEALS_RATIO
@@ -325,7 +325,7 @@ claimed   ──cancel──▶ available
   claimedAt:     Timestamp,
   completedAt:   Timestamp | null,
   cancelledAt:   Timestamp | null,
-  completedBy:   "ngo" | "restaurant" | null,
+  completedBy:   "ngo" | "restaurant" | null, // restaurant only on legacy pickups
   status:        "claimed" | "completed" | "cancelled",
 }
 ```
@@ -411,6 +411,14 @@ npm run test:hosting
 ```
 
 The integration command starts local Auth and Firestore emulators for `demo-foodbridge`. It runs expiration and security tests, then browser sessions for all three roles. Hosting checks use the built `dist` directory on port 5002. No production credentials are needed.
+
+### Food requests
+
+NGOs open **Requests** to publish a food description, quantity, unit, service city and deadline. Restaurants in that city can offer an existing listing whose pickup window overlaps the request period. An offer does not reserve a donation. Each restaurant can replace or withdraw its offer until the deadline or closure.
+
+An NGO can close its request or accept one entire listing. Compare the amount, food type, address and pickup window before accepting. Acceptance atomically closes the request and creates a claimed pickup. Edited or withdrawn offers cannot be accepted. If a pickup is cancelled later, its listing returns to availability and the NGO can post a fresh request.
+
+The board reads open, unexpired requests in deadline order. The NGO sees only its own requests. Restaurants see their local board. Offer listeners run only for the expanded request. Before releasing, deploy the two `foodRequests` indexes in `firestore.indexes.json` and wait for them to finish building, then release the matching rules and frontend together. Older clients cannot complete pickups without verification.
 
 ### Pickup verification and free-tier operation
 

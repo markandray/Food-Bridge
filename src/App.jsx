@@ -15,6 +15,7 @@ import ErrorBoundary             from './components/common/ErrorBoundary';
 import useScrollRestoration      from './hooks/useScrollRestoration';
 import { ROLES, ROUTES }         from './utils/constants';
 
+const FoodRequests = lazy(() => import('./pages/FoodRequests'));
 const Landing             = lazy(() => import('./pages/Landing'));
 const PublicListing       = lazy(() => import('./pages/PublicListing'));
 const Login               = lazy(() => import('./pages/Login'));
@@ -93,6 +94,11 @@ const router = createBrowserRouter([
       {
         path: ROUTES.PUBLIC_LISTING,
         element: <PublicListing />,
+      },
+
+      {
+        path: ROUTES.FOOD_REQUESTS,
+        element: <ProtectedRoute><FoodRequests /></ProtectedRoute>,
       },
 
       // Restaurant routes

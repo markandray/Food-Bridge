@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Utensils, Menu, X, LogOut, LayoutDashboard,
+  HandHeart, Utensils, Menu, X, LogOut, LayoutDashboard,
   PlusCircle, ClipboardList, History, Search, Sun, Moon
 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
@@ -34,6 +34,7 @@ const Navbar = () => {
     { to: ROUTES.RESTAURANT_DASHBOARD,        label: 'Dashboard', icon: LayoutDashboard },
     { to: ROUTES.RESTAURANT_POST_FOOD,        label: 'Post Food', icon: PlusCircle      },
     { to: ROUTES.RESTAURANT_MANAGE_LISTINGS,  label: 'Manage',    icon: ClipboardList   },
+    { to: ROUTES.FOOD_REQUESTS, label: 'Requests', icon: HandHeart },
     { to: ROUTES.RESTAURANT_DONATION_HISTORY, label: 'History',   icon: History         },
   ];
 
@@ -41,6 +42,7 @@ const Navbar = () => {
     { to: ROUTES.NGO_DASHBOARD,       label: 'Dashboard',  icon: LayoutDashboard },
     { to: ROUTES.NGO_BROWSE_LISTINGS, label: 'Browse',     icon: Search          },
     { to: ROUTES.NGO_CLAIMED_PICKUPS, label: 'My Pickups', icon: ClipboardList   },
+    { to: ROUTES.FOOD_REQUESTS, label: 'Requests', icon: HandHeart },
     { to: ROUTES.NGO_PICKUP_HISTORY,  label: 'History',    icon: History         },
   ];
 
@@ -90,7 +92,7 @@ const Navbar = () => {
 
           {/* Desktop nav links */}
           {currentUser && (
-            <div className="hidden md:flex items-center gap-1">
+            <div className="hidden xl:flex items-center gap-1">
               {navLinks.map(({ to, label, icon: Icon }) => (
                 <Link
                   key={to}
@@ -110,7 +112,7 @@ const Navbar = () => {
           )}
 
           {/* Right side — desktop */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden xl:flex items-center gap-3">
             {currentUser ? (
               <>
                 <span className={cn(
@@ -122,7 +124,7 @@ const Navbar = () => {
                   {role === ROLES.RESTAURANT ? '🍽 Restaurant' : '🤝 NGO'}
                 </span>
 
-                <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">
+                <span className="max-w-36 truncate text-sm text-slate-600 dark:text-slate-300 font-medium">
                   {userProfile?.name || currentUser.email}
                 </span>
 
@@ -162,7 +164,7 @@ const Navbar = () => {
           </div>
 
           {/* Mobile: theme toggle + hamburger */}
-          <div className="md:hidden flex items-center gap-1">
+          <div className="xl:hidden flex items-center gap-1">
             {themeToggle}
             <button
               className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -177,7 +179,7 @@ const Navbar = () => {
 
       {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 pb-4 pt-2">
+        <div className="xl:hidden border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 pb-4 pt-2">
           {currentUser ? (
             <>
               <div className="mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">

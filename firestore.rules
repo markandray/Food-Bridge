@@ -87,6 +87,7 @@ service cloud.firestore {
         (resource.data.status == 'available' && (
           (request.resource.data.status == 'expired' && resource.data.expiryTime <= request.time && changed(['status']))
           || (resource.data.restaurantId == uid() && role('restaurant') && valid(request.resource.data)
+            && request.resource.data.updatedAt == request.time
             && changed(['foodName','quantity','unit','description','tags','city','photoURL','pickupAddress',
               'expiryTime','location','pickupWindowStart','pickupWindowEnd','updatedAt']))
           || (request.resource.data.status == 'claimed' && claim(request.resource.data))))
@@ -151,6 +152,54 @@ service cloud.firestore {
         }
         allow read: if participant(get(pickup(id)).data);
         allow create: if signed() && message(request.resource.data);
+      }
+    }
+
+    match /foodRequests/{id} {
+      function validRequest(d) {
+        let owner = get(user(uid())).data;
+        return owner.role == 'ngo' && d.ngoId == uid() && d.ngoName == owner.name
+          && d.keys().hasOnly(['ngoId','ngoName','city','foodName','quantity','unit','neededBy','createdAt','status'])
+          && d.city in owner.get('cities', [owner.city]) && d.status == 'open'
+          && d.foodName is string && d.foodName.size() > 1 && d.foodName.size() <= 80
+          && d.quantity is number && d.quantity >= 0.1 && d.quantity <= 10000
+          && d.unit in ['kg','boxes','packets'] && d.createdAt == request.time
+          && d.neededBy is timestamp && d.neededBy > request.time;
+      }
+      function accepted(d) {
+        let offer = get(/databases/$(database)/documents/foodRequests/$(id)/offers/$(d.restaurantId)).data;
+        let ref = listing(offer.listingId);
+        let before = get(ref).data;
+        let after = getAfter(ref).data;
+        return changed(['status','restaurantId','listingId','pickupId','closedAt'])
+          && resource.data.neededBy > request.time && d.listingId == offer.listingId
+          && before.status == 'available' && before.restaurantId == d.restaurantId
+          && before.pickupWindowEnd > request.time && before.city == resource.data.city && before.get('updatedAt',before.createdAt) == offer.version
+          && after.status == 'claimed' && after.claimedBy == uid() && after.activePickupId == d.pickupId;
+      }
+      allow read: if signed() && (resource.data.ngoId == uid()
+        || (role('restaurant') && resource.data.city == get(user(uid())).data.city));
+      allow create: if signed() && validRequest(request.resource.data);
+      allow update: if signed() && resource.data.ngoId == uid() && resource.data.status == 'open'
+        && request.resource.data.closedAt == request.time
+        && ((request.resource.data.status == 'closed' && changed(['status','closedAt']))
+          || (request.resource.data.status == 'accepted' && accepted(request.resource.data)));
+
+      match /offers/{restaurant} {
+        function need() { return get(/databases/$(database)/documents/foodRequests/$(id)).data; }
+        function open() { return need().status == 'open' && need().neededBy > request.time; }
+        function validOffer(d) {
+          let l = get(listing(d.listingId)).data;
+          return d.keys().hasOnly(['listingId','version','sentAt']) && d.sentAt == request.time
+            && l.restaurantId == uid() && l.city == need().city && l.status == 'available'
+            && l.expiryTime > request.time && l.pickupWindowStart <= need().neededBy
+            && l.pickupWindowEnd > request.time && d.version == l.get('updatedAt',l.createdAt);
+        }
+        allow get: if signed() && (restaurant == uid() || need().ngoId == uid());
+        allow list: if signed() && need().ngoId == uid();
+        allow create, update: if role('restaurant') && restaurant == uid() && open()
+          && get(user(uid())).data.city == need().city && validOffer(request.resource.data);
+        allow delete: if signed() && restaurant == uid() && open();
       }
     }
 

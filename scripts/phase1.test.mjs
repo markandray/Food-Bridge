@@ -33,6 +33,7 @@ async function client(name, role) {
   const actor = { app, db, uid, name, auth: { currentUser: role ? { uid } : null } };
   clients.set(name, actor);
   const listings = await import(`../src/services/listings.service.js?actor=${name}`);
+  const requests = await import(`../src/services/requests.service.js?actor=${name}`);
   const pickups = await import(`../src/services/pickups.service.js?actor=${name}`);
   if (role) {
     const batch = writeBatch(db);
@@ -41,7 +42,7 @@ async function client(name, role) {
     batch.set(doc(db, 'profiles', uid), { ...profile, isVerified: false });
     await batch.commit();
   }
-  return Object.assign(actor, listings, pickups);
+  return Object.assign(actor, listings, pickups, requests);
 }
 
 const denied = (promise) => assert.rejects(promise, { code: 'permission-denied' });
@@ -91,7 +92,30 @@ test('Phase 1 permissions and pickup lifecycle', { timeout: 30000 }, async (t) =
   await assert.rejects(other.completePickupByNgo(second, id, code));
   assert.equal((await guest.getPublicListing(id)).status, 'completed');
   const another = await r.createListing(data);
-  const third = await other.claimListing(another, other);
+  const values = { foodName: 'Rice', city: 'Delhi', quantity: 2, unit: 'kg', neededBy: future };
+  await denied(r.publishRequest(values, r));
+  await denied(other.publishRequest({ ...values, city: 'Mumbai' }, other));
+  await denied(other.publishRequest({ ...values, neededBy: new Date(0) }, other));
+  const need = await other.publishRequest(values, other);
+  await denied(winner.closeRequest(need.id));
+  const source = doc(r.db, 'listings', another);
+  const original = { ...(await getDoc(source)).data(), id: another };
+  await denied(winner.sendOffer(need.id, original, winner.uid));
+  await r.sendOffer(need.id, original, r.uid);
+  const details = { restaurantId: r.uid, requestId: need.id, version: original.createdAt };
+  await denied(getDoc(doc(winner.db, 'foodRequests', need.id, 'offers', r.uid)));
+  await r.withdrawOffer(need.id, r.uid);
+  await assert.rejects(other.claimListing(another, other, details));
+  await r.sendOffer(need.id, original, r.uid);
+  await r.updateListing(another, { foodName: 'Steamed rice' });
+  await assert.rejects(other.claimListing(another, other, details));
+  assert.equal((await getDoc(source)).data().status, 'available');
+  const updated = { ...(await getDoc(source)).data(), id: another };
+  await r.sendOffer(need.id, updated, r.uid);
+  details.version = updated.updatedAt;
+  const third = await other.claimListing(another, other, details);
+  assert.equal((await getDoc(need)).data().pickupId, third);
+  await denied(other.closeRequest(need.id));
   await other.completePickupByNgo(third, another, await r.issuePickupCode(third));
   const stats = (await getDoc(doc(r.db, 'impact', r.uid))).data();
   assert.equal(stats.totalDonationsKg, 6);

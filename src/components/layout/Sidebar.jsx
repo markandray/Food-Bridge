@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, PlusCircle, ClipboardList,
+  HandHeart, LayoutDashboard, PlusCircle, ClipboardList,
   History, Search, Package, BarChart2, ShieldCheck
 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
@@ -18,6 +18,7 @@ const Sidebar = () => {
     { to: ROUTES.RESTAURANT_DASHBOARD,        label: 'Dashboard',       icon: LayoutDashboard },
     { to: ROUTES.RESTAURANT_POST_FOOD,        label: 'Post Food',       icon: PlusCircle      },
     { to: ROUTES.RESTAURANT_MANAGE_LISTINGS,  label: 'Manage Listings', icon: ClipboardList   },
+    { to: ROUTES.FOOD_REQUESTS, label: 'Requests', icon: HandHeart },
     { to: ROUTES.RESTAURANT_DONATION_HISTORY, label: 'Donation History',icon: History         },
     { to: ROUTES.RESTAURANT_ANALYTICS,        label: 'Analytics',       icon: BarChart2       },
   ];
@@ -26,6 +27,7 @@ const Sidebar = () => {
     { to: ROUTES.NGO_DASHBOARD,       label: 'Dashboard',     icon: LayoutDashboard },
     { to: ROUTES.NGO_BROWSE_LISTINGS, label: 'Browse Listings',icon: Search         },
     { to: ROUTES.NGO_CLAIMED_PICKUPS, label: 'Claimed Pickups',icon: Package        },
+    { to: ROUTES.FOOD_REQUESTS, label: 'Requests', icon: HandHeart },
     { to: ROUTES.NGO_PICKUP_HISTORY,  label: 'Pickup History', icon: History        },
   ];
 

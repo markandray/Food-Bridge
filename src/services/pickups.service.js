@@ -23,13 +23,29 @@ function systemMessage(tx, ref, status, text) {
   });
 }
 
-export async function claimListing(listingId, ngo) {
+export async function claimListing(listingId, ngo, offer = null) {
   const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
   const ref = doc(collection(db, COLLECTIONS.PICKUPS));
   const listing = await runTransaction(db, async (tx) => {
     const data = (await tx.get(listingRef)).data();
     if (data?.status !== 'available' || !(data.expiryTime?.toMillis() > Date.now())) {
       throw new WorkflowError('This listing is no longer available.');
+    }
+    if (offer) {
+      const requestRef = doc(db, 'foodRequests', offer.requestId);
+      const offerRef = doc(requestRef, 'offers', offer.restaurantId);
+      const need = (await tx.get(requestRef)).data();
+      const current = (await tx.get(offerRef)).data();
+      if (need?.status !== 'open' || need.neededBy.toMillis() <= Date.now()
+          || current?.listingId !== listingId || !current.version.isEqual(offer.version)
+          || !(data.updatedAt ?? data.createdAt).isEqual(offer.version)
+          || data.pickupWindowEnd.toMillis() <= Date.now()) {
+        throw new WorkflowError('The request or offer has changed. Review the available offers.');
+      }
+      tx.update(requestRef, {
+        status: 'accepted', restaurantId: offer.restaurantId, listingId,
+        pickupId: ref.id, closedAt: serverTimestamp(),
+      });
     }
     tx.set(ref, {
       pickupId: ref.id, listingId, restaurantId: data.restaurantId,
