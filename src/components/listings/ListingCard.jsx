@@ -1,3 +1,5 @@
+import useClock from '../../hooks/useClock';
+import { deadline } from '../../utils/deadlines';
 import { memo } from 'react';
 import {
   MapPin,
@@ -54,11 +56,16 @@ const ListingCard = memo(({
     return formatDistance(km);
   })();
 
-  const statusColor = STATUS_COLORS[listing.status] || 'slate';
-  const isAvailable = listing.status === LISTING_STATUS.AVAILABLE;
+  const now = useClock();
+  const expiry = deadline(listing.expiryTime, now);
+  const windowEnd = deadline(listing.pickupWindowEnd, now);
+  const status = listing.status === LISTING_STATUS.AVAILABLE && expiry?.closed
+    ? LISTING_STATUS.EXPIRED : listing.status;
+  const statusColor = STATUS_COLORS[status] || 'slate';
+  const isAvailable = status === LISTING_STATUS.AVAILABLE;
   const isClaimed = listing.status === LISTING_STATUS.CLAIMED;
   const isCompleted = listing.status === LISTING_STATUS.COMPLETED;
-  const isExpired = listing.status === LISTING_STATUS.EXPIRED;
+  const isExpired = status === LISTING_STATUS.EXPIRED;
 
   const handleShare = async (event) => {
     event.stopPropagation();
@@ -117,7 +124,7 @@ const ListingCard = memo(({
 
         <div className="absolute top-3 right-3">
           <Badge color={statusColor} dot>
-            {listing.status}
+            {status}
           </Badge>
         </div>
       </div>
@@ -225,12 +232,13 @@ const ListingCard = memo(({
 
             <span
               className={`text-xs font-medium ${
-                isAvailable
-                  ? 'text-orange-600 dark:text-orange-400'
+                expiry?.urgent
+                  ? 'text-red-700 dark:text-red-300 font-semibold'
+                  : expiry?.soon ? 'text-orange-700 dark:text-orange-300'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              {getExpiryLabel(listing.expiryTime)}
+              {getExpiryLabel(listing.expiryTime, now)}
             </span>
           </div>
 
@@ -279,10 +287,11 @@ const ListingCard = memo(({
               size="sm"
               fullWidth
               loading={isThisLoading}
+              disabled={windowEnd?.closed}
               onClick={() => onClaim(listing)}
               icon={Tag}
             >
-              Claim Pickup
+              {windowEnd?.closed ? 'Pickup window closed' : 'Claim Pickup'}
             </Button>
           )}
 

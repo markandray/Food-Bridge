@@ -1,3 +1,5 @@
+import useSubscription from '../../hooks/useSubscription';
+import { subscribeToActivePickups } from '../../services/pickups.service';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -28,6 +30,26 @@ const Navbar = () => {
     notifications, unreadCount, markRead, markAllRead,
     loading: notificationsLoading, error: notificationError,
   } = useNotifications(currentUser?.uid ?? null);
+
+  const participant = role === ROLES.NGO ? 'ngoId' : role === ROLES.RESTAURANT ? 'restaurantId' : null;
+  const { data: pickups, error: pickupError } = useSubscription(
+    currentUser && participant ? JSON.stringify([participant, currentUser.uid]) : null,
+    subscribeToActivePickups, 'Pickup reminders unavailable.'
+  );
+  const bell = (
+    <NotificationBell
+      key={currentUser?.uid}
+      notifications={notifications}
+      unreadCount={unreadCount}
+      onMarkRead={markRead}
+      onMarkAllRead={markAllRead}
+      loading={notificationsLoading}
+      error={notificationError}
+      pickups={pickups}
+      pickupError={pickupError}
+      pickupPath={role === ROLES.NGO ? ROUTES.NGO_CLAIMED_PICKUPS : ROUTES.RESTAURANT_MANAGE_LISTINGS}
+    />
+  );
 
   const isActive = (path) => location.pathname === path;
 
@@ -134,13 +156,7 @@ const Navbar = () => {
                   {userProfile?.name || currentUser.email}
                 </span>
 
-                <NotificationBell
-                  notifications={notifications}
-                  unreadCount={unreadCount}
-                  onMarkRead={markRead}
-                  onMarkAllRead={markAllRead}
-                  loading={notificationsLoading} error={notificationError}
-                />
+                {bell}
 
                 {/* Theme toggle — sits between bell and logout */}
                 {themeToggle}
@@ -171,6 +187,7 @@ const Navbar = () => {
 
           {/* Mobile: theme toggle + hamburger */}
           <div className="xl:hidden flex items-center gap-1">
+            {currentUser && bell}
             {themeToggle}
             <button
               className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -199,13 +216,6 @@ const Navbar = () => {
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{currentUser.email}</p>
                   </div>
-                  <NotificationBell
-                    notifications={notifications}
-                    unreadCount={unreadCount}
-                    onMarkRead={markRead}
-                    onMarkAllRead={markAllRead}
-                    loading={notificationsLoading} error={notificationError}
-                  />
                 </div>
               </div>
 

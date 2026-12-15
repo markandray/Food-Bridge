@@ -44,16 +44,15 @@ export const formatTime = (timestamp) => {
 };
 
 // --- Time Remaining Until Expiry ---
-export const getExpiryLabel = (timestamp) => {
+export const getExpiryLabel = (timestamp, currentTime = Date.now()) => {
   const date = toDate(timestamp);
   if (!date) return 'Unknown expiry';
 
-  const now = new Date();
-  const diffMs = date - now; // positive = future, negative = past
+  const diffMs = date - currentTime; // positive = future, negative = past
 
   if (diffMs <= 0) return 'Expired';
 
-  const diffMins = Math.floor(diffMs / 60000);
+  const diffMins = Math.ceil(diffMs / 60000);
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
 

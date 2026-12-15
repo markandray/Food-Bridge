@@ -56,6 +56,7 @@ service cloud.firestore {
         let ref = pickup(d.activePickupId);
         let p = getAfter(ref).data;
         return role('ngo') && resource.data.expiryTime > request.time
+          && (resource.data.get('pickupWindowEnd', null) == null || resource.data.pickupWindowEnd > request.time)
           && d.status == 'claimed' && d.claimedBy == uid() && d.claimedAt == request.time
           && d.claimedByName == get(user(uid())).data.name
           && changed(['status','claimedBy','claimedAt','claimedByName','activePickupId'])

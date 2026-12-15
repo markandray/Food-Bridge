@@ -32,6 +32,9 @@ export async function claimListing(listingId, ngo, offer = null) {
     if (data?.status !== 'available' || !(data.expiryTime?.toMillis() > Date.now())) {
       throw new WorkflowError('This listing is no longer available.');
     }
+    if (data.pickupWindowEnd && data.pickupWindowEnd.toMillis() <= Date.now()) {
+      throw new WorkflowError('The pickup window has closed.');
+    }
     if (offer) {
       const requestRef = doc(db, 'foodRequests', offer.requestId);
       const offerRef = doc(requestRef, 'offers', offer.restaurantId);
@@ -39,8 +42,7 @@ export async function claimListing(listingId, ngo, offer = null) {
       const current = (await tx.get(offerRef)).data();
       if (need?.status !== 'open' || need.neededBy.toMillis() <= Date.now()
           || current?.listingId !== listingId || !current.version.isEqual(offer.version)
-          || !(data.updatedAt ?? data.createdAt).isEqual(offer.version)
-          || data.pickupWindowEnd.toMillis() <= Date.now()) {
+          || !(data.updatedAt ?? data.createdAt).isEqual(offer.version) || !data.pickupWindowEnd) {
         throw new WorkflowError('The request or offer has changed. Review the available offers.');
       }
       tx.update(requestRef, {
@@ -182,4 +184,14 @@ export const cancelPickup = (id, listingId) => finishPickup(id, listingId, null)
 export function completePickupByNgo(id, listingId, code) {
   if (!/^[0-9]{6}$/.test(code)) throw new WorkflowError('Enter the six-digit pickup code.');
   return finishPickup(id, listingId, code);
+}
+
+// Only active pickups for the signed-in participant. Time changes require no reads.
+export function subscribeToActivePickups(key, receive, fail) {
+  const [field, uid] = JSON.parse(key);
+  const source = query(collection(db, COLLECTIONS.PICKUPS),
+    where(field, '==', uid), where('status', '==', 'claimed'));
+  return onSnapshot(source, snapshot => receive(snapshot.docs.map(item => ({
+    id: item.id, ...item.data(),
+  }))), fail);
 }

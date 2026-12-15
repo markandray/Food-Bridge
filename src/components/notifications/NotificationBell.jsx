@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom';
+import useClock from '../../hooks/useClock';
+import { pickupReminders } from '../../utils/deadlines';
 import { memo, useState, useEffect, useRef } from 'react';
 import { Bell } from 'lucide-react';
 import { getRelativeTime } from '../../utils/dateHelpers';
@@ -38,8 +41,12 @@ const NotificationBell = memo(({
   unreadCount,
   onMarkRead,
   onMarkAllRead,
-  loading, error,
+  loading, error, pickups, pickupError, pickupPath,
 }) => {
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const reminders = pickupReminders(pickups, useClock(pickups));
+  const visible = unreadOnly ? notifications.filter(item => !item.isRead) : notifications;
+  const trigger = useRef(null);
   const [open, setOpen] = useState(false);
   const containerRef    = useRef(null);
 
@@ -68,22 +75,29 @@ const NotificationBell = memo(({
     if (!notification.isRead) {
       onMarkRead(notification.id);
     }
-    // Future: could navigate to the related listing/pickup here
-    // using ROUTES.RESTAURANT_MANAGE_LISTINGS or ROUTES.NGO_CLAIMED_PICKUPS
   };
 
   return (
     // position: relative on the container so the dropdown can be
     // position: absolute relative to the bell, not the viewport
-    <div className="relative" ref={containerRef}>
+    <div className="relative" ref={containerRef} onKeyDown={event => {
+      if (open && event.key === 'Escape') {
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current.focus();
+      }
+    }}>
 
       {/* Bell button */}
       <button
+        ref={trigger}
+        aria-expanded={open}
         onClick={handleBellClick}
         className="relative p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-        aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+        aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}${reminders.length ? `, ${reminders.length} pickup alert${reminders.length === 1 ? '' : 's'}` : ''}`}
       >
         <Bell className="h-5 w-5" />
+        {reminders.length > 0 && <span aria-hidden="true" className="absolute bottom-1 right-1 size-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900" />}
 
         {/* Unread count badge — only renders when there are unread notifications.
             Cap display at 9+ to avoid the badge growing too wide. */}
@@ -98,7 +112,7 @@ const NotificationBell = memo(({
           We unmount it entirely when closed so the notification list
           doesn't accumulate stale scroll position between openings. */}
       {open && (
-        <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg z-50 overflow-hidden">
+        <div role="region" aria-label="Notification centre" className="fixed inset-x-3 top-16 xl:absolute xl:inset-x-auto xl:right-0 xl:top-full xl:mt-2 xl:w-96 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg z-50">
 
           {/* Dropdown header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700">
@@ -113,8 +127,28 @@ const NotificationBell = memo(({
             )}
           </div>
 
+          {pickupError && <p role="alert" className="px-4 py-2 text-sm text-red-600">{pickupError}</p>}
+          {reminders.length > 0 && (
+            <section className="px-4 py-3 bg-amber-50 dark:bg-amber-950/40">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-200">Pickup alerts</h4>
+              {reminders.map(item => (
+                <Link key={item.id} to={pickupPath} onClick={() => setOpen(false)}
+                  className="flex items-center justify-between gap-3 py-2 text-sm text-slate-900 dark:text-white hover:underline">
+                  <span className="break-words min-w-0">{item.name}</span>
+                  <span className={`shrink-0 font-semibold ${item.urgent ? 'text-red-700 dark:text-red-300' : 'text-amber-800 dark:text-amber-200'}`}>{item.label}</span>
+                </Link>
+              ))}
+            </section>
+          )}
+          <div className="flex items-center justify-between px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Recent activity
+            <button aria-pressed={unreadOnly} onClick={() => setUnreadOnly(!unreadOnly)}
+              className="rounded-full px-3 py-1.5 aria-pressed:bg-emerald-700 aria-pressed:text-white bg-slate-100 dark:bg-slate-700">
+              Unread only ({unreadCount})
+            </button>
+          </div>
           {/* Notification list */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-50 dark:divide-slate-700/50">
+          <div className="divide-y divide-slate-50 dark:divide-slate-700/50">
             {loading ? (
               // Skeleton rows while first snapshot loads
               <div className="p-4 space-y-3">
@@ -130,13 +164,13 @@ const NotificationBell = memo(({
               </div>
             ) : error ? (
               <p role="alert" className="p-4 text-sm text-red-600 dark:text-red-400">{error}</p>
-            ) : notifications.length === 0 ? (
+            ) : visible.length === 0 ? (
               <div className="px-4 py-8 text-center">
                 <Bell className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-                <p className="text-sm text-slate-500 dark:text-slate-400">No notifications yet</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{unreadOnly ? 'No unread notifications' : 'No notifications yet'}</p>
               </div>
             ) : (
-              notifications.map((notification) => {
+              visible.map((notification) => {
                 const style = TYPE_STYLES[notification.type] || DEFAULT_STYLE;
                 return (
                   <button
@@ -179,7 +213,7 @@ const NotificationBell = memo(({
           {notifications.length > 0 && (
             <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/30">
               <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
-                Showing {notifications.length} most recent
+                Showing {visible.length} of {notifications.length} recent notifications
               </p>
             </div>
           )}

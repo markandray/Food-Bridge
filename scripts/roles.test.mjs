@@ -142,13 +142,32 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   await button(ngo, 'Accept and claim').click();
   await ngo.waitForURL(baseURL + '/ngo/claimed-pickups');
   await restaurant.goto('/restaurant/manage-listings');
+  const active = (await db.collection('pickups').where('ngoId', '==', uid).get()).docs[0];
+  await active.ref.update({
+    pickupWindowStart: Timestamp.now(),
+    pickupWindowEnd: Timestamp.fromMillis(Date.now() + 14 * 60000),
+  });
+  for (const page of [ngo, restaurant]) {
+    const bell = page.getByRole('button', { name: /^Notifications.*pickup alert/ });
+    await bell.click();
+    const panel = page.getByRole('region', { name: 'Notification centre' });
+    const reminder = panel.getByRole('link').filter({ hasText: foodName });
+    await reminder.waitFor();
+    assert.match(await reminder.innerText(), /Ends in 1[34]m/);
+    const box = await panel.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width);
+    await panel.getByRole('button', { name: /Unread only/ }).click();
+    assert.equal(await panel.getByRole('button', { name: /Unread only/ }).getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    assert.ok(await bell.evaluate(el => el === document.activeElement));
+  }
   await button(restaurant, 'Show pickup code').click();
   await button(restaurant, 'Generate code').click();
   const code = await restaurant.getByLabel('Handoff code').innerText();
   assert.match(code, /^[0-9]{6}$/);
   await ngo.goto('/ngo/claimed-pickups');
   await button(ngo, 'Verify pickup').click();
-  const active = (await db.collection('pickups').where('ngoId', '==', uid).get()).docs[0];
   const proof = db.doc('pickupCodes/' + active.id);
   await proof.update({ issuedAt: Timestamp.fromMillis(Date.now() - 11 * 60000) });
   await ngo.getByLabel('Six-digit code').fill(code);
@@ -169,6 +188,9 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   await ngo.waitForFunction(expected => document.querySelector('input[pattern]')?.value === expected, replacement);
   await button(ngo, 'Confirm collection').click();
   await ngo.getByText(/collected and verified/).waitFor();
+  for (const page of [ngo, restaurant]) {
+    await page.getByRole('button', { name: /^Notifications(, [0-9]+ unread)?$/ }).waitFor();
+  }
   await ngo.goto('/ngo/pickup-history');
   await ngo.getByText(foodName, { exact: true }).first().waitFor();
   assert.equal((await db.doc('impact/' + uid).get()).get('completedCount'), 1);

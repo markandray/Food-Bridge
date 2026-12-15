@@ -122,6 +122,9 @@ test('Phase 1 permissions and pickup lifecycle', { timeout: 30000 }, async (t) =
   assert.equal(stats.completedCount, 2);
   assert.equal(stats.totalListings, 2);
   assert.equal((await getDoc(doc(other.db, 'impact', other.uid))).data().mealsServed, 15);
+
+  const closed = await r.createListing({ ...data, pickupWindowStart: new Date(0), pickupWindowEnd: new Date(1) });
+  await assert.rejects(a.claimListing(closed, a), /pickup window has closed/);
   await denied(updateDoc(doc(other.db, 'impact', r.uid), { completedCount: 99 }));
 });
 

@@ -420,6 +420,14 @@ On supported browsers, use Install app or Add to Home Screen. The production ser
 
 The mobile Chrome test uses the latest build. For a local build without production credentials, run `VITE_FIREBASE_API_KEY=demo-key VITE_FIREBASE_PROJECT_ID=demo-foodbridge VITE_FIREBASE_AUTH_DOMAIN=localhost npm run build` before `npm run test:pwa`.
 
+### Pickup alerts and expiry
+
+Open the bell in the top bar to see recent activity and active pickup reminders. The unread filter applies to the ten most recent notifications. Pickup alerts stay visible independently of read status. They appear in the last hour, turn urgent at 15 minutes, and show a closed window until the pickup is completed or cancelled.
+
+Restaurants and NGOs each use one additional Firestore listener scoped to their claimed pickups. This consumes Firestore read quota. A shared browser timer refreshes deadlines every ten seconds and on tab return without polling Firestore. Reminders work while the app is open and do not use push delivery, scheduled jobs or reminder writes.
+
+The claim transaction and Firestore rules reject new claims after a specified pickup window closes. Include the updated rules when releasing this change. Existing claims can still be reconciled.
+
 ### Recommended donations
 
 NGOs can select **Browse Listings → Sort listings → Recommended**. The current search, city, unit, radius and tag filters still apply. Food preferences inside the recommendation panel boost categories without hiding alternatives. They are stored per account in this browser and can be cleared there. The default sort is unchanged.

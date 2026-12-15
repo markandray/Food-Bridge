@@ -1,6 +1,8 @@
+import useClock from '../../hooks/useClock';
+import { deadline } from '../../utils/deadlines';
 import { VerifyPickup } from '../../components/PickupVerification';
 import { requestError } from '../../utils/requestError';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Package, Clock, MapPin, CheckCircle, X, Navigation, MessageCircle } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import usePickups from '../../hooks/usePickups';
@@ -14,38 +16,15 @@ import EmptyState from '../../components/common/EmptyState';
 import ChatWindow from '../../components/chat/ChatWindow';
 import MapPreview from '../../components/maps/MapPreview';
 import { ROLES } from '../../utils/constants';
-import { formatDateTime, formatPickupWindow, toDate } from '../../utils/dateHelpers';
+import { formatDateTime, formatPickupWindow } from '../../utils/dateHelpers';
 
 const CountdownTimer = ({ endTime }) => {
-  const [timeLeft, setTimeLeft] = useState('');
-  useEffect(() => {
-    const calculate = () => {
-      const end   = toDate(endTime);
-      if (!end) { setTimeLeft('Unknown'); return; }
-      const diffMs = end - new Date();
-      if (diffMs <= 0) { setTimeLeft('Window closed'); return; }
-      const hours = Math.floor(diffMs / (1000 * 60 * 60));
-      const mins  = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-      const secs  = Math.floor((diffMs % (1000 * 60)) / 1000);
-      if (hours > 0)     setTimeLeft(`${hours}h ${mins}m remaining`);
-      else if (mins > 0) setTimeLeft(`${mins}m ${secs}s remaining`);
-      else               setTimeLeft(`${secs}s remaining`);
-    };
-    calculate();
-    const interval = setInterval(calculate, 1000);
-    return () => clearInterval(interval);
-  }, [endTime]);
-
-  const isUrgent = timeLeft.includes('m ') && !timeLeft.includes('h');
-  const isClosed = timeLeft === 'Window closed';
-
+  const time = deadline(endTime, useClock());
+  if (!time) return null;
   return (
-    <span className={`text-xs font-semibold ${
-      isClosed   ? 'text-red-600 dark:text-red-400'
-      : isUrgent ? 'text-orange-600 dark:text-orange-400'
-      : 'text-emerald-600 dark:text-emerald-400'
-    }`}>
-      ⏱ {timeLeft}
+    <span className={`text-xs font-semibold ${time.urgent ? 'text-red-700 dark:text-red-300'
+      : time.soon ? 'text-orange-700 dark:text-orange-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
+      {time.label}
     </span>
   );
 };
