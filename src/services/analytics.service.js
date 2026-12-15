@@ -5,7 +5,6 @@
 // This keeps Firestore logic inside pickups.service.js and makes these
 // functions trivially testable.
 
-import { PICKUP_STATUS } from '../utils/constants';
 
 // ---------------------------------------------------------------------------
 // Helper — safely convert a Firestore Timestamp or JS Date to a JS Date.

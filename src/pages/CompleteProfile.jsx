@@ -17,16 +17,15 @@ const CompleteProfile = () => {
   const nameRef                         = useRef(null);
 
   const [formData, setFormData] = useState({
-    name: '', phone: '', city: '', cities: [], role: '',
+    name: currentUser?.displayName ?? '', phone: '', city: '', cities: [], role: '',
   });
   const [errors, setErrors]           = useState({});
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading]         = useState(false);
 
   useEffect(() => {
-    if (currentUser?.displayName) setFormData((prev) => ({ ...prev, name: currentUser.displayName }));
     nameRef.current?.focus();
-  }, [currentUser]);
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

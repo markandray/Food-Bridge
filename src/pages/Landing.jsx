@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Utensils, Users, ArrowRight, CheckCircle, Leaf, Clock,
+  Utensils, Users, ArrowRight, Leaf, Clock,
   MapPin, Shield, TrendingUp, ChevronRight, Star, Heart
 } from 'lucide-react';
 import Button from '../components/common/Button';

@@ -9,6 +9,7 @@ import {
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
+import { WorkflowError } from '../utils/requestError';
 import { db } from './firebase';
 import { COLLECTIONS, KG_TO_MEALS_RATIO } from '../utils/constants';
 import { createNotification, NOTIFICATION_TYPES } from './notifications.service';
@@ -27,7 +28,7 @@ export async function claimListing(listingId, ngo) {
   const listing = await runTransaction(db, async (tx) => {
     const data = (await tx.get(listingRef)).data();
     if (data?.status !== 'available' || !(data.expiryTime?.toMillis() > Date.now())) {
-      throw new Error('This listing is no longer available.');
+      throw new WorkflowError('This listing is no longer available.');
     }
     tx.set(ref, {
       pickupId: ref.id, listingId, restaurantId: data.restaurantId,
@@ -119,7 +120,7 @@ async function finishPickup(pickupId, listingId, completedBy) {
     if (p?.status !== 'claimed' || listing?.status !== 'claimed' ||
         p.listingId !== listingId || listing.activePickupId !== pickupId ||
         listing.claimedBy !== p.ngoId || listing.restaurantId !== p.restaurantId) {
-      throw new Error('This pickup is no longer active.');
+      throw new WorkflowError('This pickup is no longer active.');
     }
     const status = completedBy ? 'completed' : 'available';
     tx.update(ref, completedBy

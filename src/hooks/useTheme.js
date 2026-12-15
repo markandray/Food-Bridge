@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { ThemeContext } from '../context/ThemeContext';
+import { ThemeContext } from '../context/contexts';
 
 // Thin wrapper — same pattern as useAuth.js and useToast.js.
 // Components import useTheme(), not ThemeContext directly.

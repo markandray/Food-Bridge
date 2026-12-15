@@ -1,8 +1,8 @@
-import { useReducer, useEffect, useMemo, useCallback } from 'react';
+import useSubscription from './useSubscription';
+import { useMemo, useCallback } from 'react';
 import {
   subscribeToListings,
   subscribeToRestaurantListings,
-  createListing as createListingService,
   updateListing as updateListingService,
   deleteListing as deleteListingService,
   expireListing as expireListingService,
@@ -10,25 +10,6 @@ import {
 import { claimListing as claimListingService } from '../services/pickups.service';
 import { LISTING_STATUS } from '../utils/constants';
 import { isExpired } from '../utils/dateHelpers';
-
-const initialState = { listings: [], loading: true, error: null };
-
-const ACTIONS = {
-  SET_LOADING:  'SET_LOADING',
-  SET_LISTINGS: 'SET_LISTINGS',
-  SET_ERROR:    'SET_ERROR',
-  RESET:        'RESET',
-};
-
-const listingsReducer = (state, action) => {
-  switch (action.type) {
-    case ACTIONS.SET_LOADING:  return { ...state, loading: action.payload, error: null };
-    case ACTIONS.SET_LISTINGS: return { ...state, listings: action.payload, loading: false, error: null };
-    case ACTIONS.SET_ERROR:    return { ...state, error: action.payload, loading: false };
-    case ACTIONS.RESET:        return initialState;
-    default: throw new Error(`Unknown action type: ${action.type}`);
-  }
-};
 
 const autoExpireListings = (listings) => {
   listings
@@ -40,42 +21,29 @@ const autoExpireListings = (listings) => {
     });
 };
 
+function subscribe(queryKey, receive, fail) {
+  const { mode, ...filters } = JSON.parse(queryKey);
+  function handleData(listings) {
+    receive(listings);
+    autoExpireListings(listings);
+  }
+  return mode === 'manage'
+    ? subscribeToRestaurantListings(filters.restaurantId, handleData, fail)
+    : subscribeToListings(filters, handleData, fail);
+}
+
 const useListings = (filters = {}, mode = 'browse') => {
-  const [state, dispatch] = useReducer(listingsReducer, initialState);
-
-  useEffect(() => {
-    dispatch({ type: ACTIONS.SET_LOADING, payload: true });
-
-    let unsubscribe;
-
-    if (mode === 'manage' && filters.restaurantId) {
-      unsubscribe = subscribeToRestaurantListings(
-        filters.restaurantId,
-        (listings) => {
-          dispatch({ type: ACTIONS.SET_LISTINGS, payload: listings });
-          autoExpireListings(listings);
-        },
-        (error) => dispatch({ type: ACTIONS.SET_ERROR, payload: error.message })
-      );
-    } else {
-      // Feature J: if the filter includes a cities array (NGO multi-city),
-      // pass it through to subscribeToListings which will use 'in' query.
-      // Single city (filters.city) and no city both work as before.
-      unsubscribe = subscribeToListings(
-        filters,
-        (listings) => {
-          dispatch({ type: ACTIONS.SET_LISTINGS, payload: listings });
-          autoExpireListings(listings);
-        },
-        (error) => dispatch({ type: ACTIONS.SET_ERROR, payload: error.message })
-      );
-    }
-
-    return () => { if (unsubscribe) unsubscribe(); };
-  }, [JSON.stringify(filters), mode]);
+  // Changing search text, units or tags only filters the current snapshot.
+  const { city, cities, status, restaurantId } = filters;
+  const queryKey = mode === 'manage' && !restaurantId
+    ? null
+    : JSON.stringify({ mode, city, cities, status, restaurantId });
+  const { data: listings, loading, error } = useSubscription(
+    queryKey, subscribe, 'Could not load listings. Please try again.'
+  );
 
   const filteredListings = useMemo(() => {
-    let result = [...state.listings];
+    let result = [...listings];
 
     if (mode === 'browse') {
       result = result.filter(
@@ -120,14 +88,7 @@ const useListings = (filters = {}, mode = 'browse') => {
     }
 
     return result;
-  }, [state.listings, filters.searchTerm, filters.city, filters.cities, filters.unit, filters.selectedTags, mode]);
-
-  const createListing = useCallback((listingData, restaurantUser) =>
-    createListingService({
-      ...listingData,
-      restaurantId: restaurantUser.uid,
-      restaurantName: restaurantUser.name,
-    }), []);
+  }, [listings, filters.searchTerm, filters.city, filters.cities, filters.unit, filters.selectedTags, filters.restaurantId, mode]);
 
   const updateListing = updateListingService;
   const deleteListing = deleteListingService;
@@ -138,10 +99,9 @@ const useListings = (filters = {}, mode = 'browse') => {
 
   return {
     listings: filteredListings,
-    allListings: state.listings,
-    loading:  state.loading,
-    error:    state.error,
-    createListing,
+    allListings: listings,
+    loading,
+    error,
     updateListing,
     deleteListing,
     claimListing,

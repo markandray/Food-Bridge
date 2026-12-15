@@ -1,7 +1,6 @@
-import { useState, useRef } from 'react';
-import { Upload, X, Image, MapPin } from 'lucide-react';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { storage } from '../../services/firebase';
+import { requestError } from '../../utils/requestError';
+import { useState } from 'react';
+import { Upload, MapPin } from 'lucide-react';
 import { validateListingForm, isFormValid } from '../../utils/validators';
 import { CITIES, FOOD_UNITS, FOOD_TAGS, LISTING_LIMITS } from '../../utils/constants';
 import { geocodeAddress } from '../../services/geocoding.service';
@@ -39,60 +38,18 @@ const ListingForm = ({
   );
 
   const [errors, setErrors]                 = useState({});
-  const [photoFile, setPhotoFile]           = useState(null);
-  const [photoPreview, setPhotoPreview]     = useState(initialValues?.photoURL || null);
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [submitting, setSubmitting]         = useState(false);
   const [submitError, setSubmitError]       = useState('');
   // Feature N: geocoding state
   // geocodeWarning is shown when geocoding fails but form submission proceeds.
   // This is non-blocking — listing creation succeeds without coordinates.
   const [geocodeWarning, setGeocodeWarning] = useState('');
-  const fileInputRef = useRef(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
     if (submitError)  setSubmitError('');
-  };
-
-  const handlePhotoSelect = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setErrors((prev) => ({ ...prev, photo: 'Please select an image file' }));
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setErrors((prev) => ({ ...prev, photo: 'Image must be under 5MB' }));
-      return;
-    }
-    setPhotoFile(file);
-    setPhotoPreview(URL.createObjectURL(file));
-    setErrors((prev) => ({ ...prev, photo: '' }));
-  };
-
-  const removePhoto = () => {
-    setPhotoFile(null);
-    setPhotoPreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  const uploadPhoto = async (file, listingId) => {
-    return new Promise((resolve, reject) => {
-      const storageRef = ref(storage, `listings/${listingId}/${file.name}`);
-      const uploadTask = uploadBytesResumable(storageRef, file);
-      uploadTask.on(
-        'state_changed',
-        (snapshot) => setUploadProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)),
-        (error) => {
-          console.error('Firebase photo upload error:', error);
-          reject(error);
-        },
-        async () => resolve(await getDownloadURL(uploadTask.snapshot.ref))
-      );
-    });
   };
 
   const handleSubmit = async (e) => {
@@ -125,14 +82,11 @@ const ListingForm = ({
     }
 
     try {
-      await onSubmit({ ...formData, location }, null, null);
+      await onSubmit({ ...formData, location });
       setFormData({ ...EMPTY_FORM, city: defaultCity });
-      setPhotoFile(null);
-      setPhotoPreview(null);
-      setUploadProgress(0);
       setGeocodeWarning('');
     } catch (error) {
-      setSubmitError(error.message || 'Failed to submit listing. Please try again.');
+      setSubmitError(requestError(error, 'Could not save the listing. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -327,38 +281,6 @@ const ListingForm = ({
     </p>
   </div>
 </div>
-
-      {/* Photo Upload — unchanged
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
-        <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-4">
-          Photo <span className="text-slate-400 dark:text-slate-500 font-normal text-sm">(optional)</span>
-        </h3>
-        <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" aria-label="Upload food photo" />
-        {photoPreview ? (
-          <div className="relative rounded-xl overflow-hidden">
-            <img src={photoPreview} alt="Food preview" className="w-full h-48 object-cover" />
-            <button type="button" onClick={removePhoto}
-              className="absolute top-2 right-2 bg-black/50 text-white rounded-full p-1.5 hover:bg-black/70 transition-colors">
-              <X className="h-4 w-4" />
-            </button>
-            {uploadProgress > 0 && uploadProgress < 100 && (
-              <div className="absolute bottom-0 left-0 right-0 bg-black/40 text-white text-xs py-1.5 text-center">
-                Uploading {uploadProgress}%...
-              </div>
-            )}
-          </div>
-        ) : (
-          <button type="button" onClick={() => fileInputRef.current?.click()}
-            className="w-full h-36 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl flex flex-col items-center justify-center gap-2 text-slate-400 dark:text-slate-500 hover:border-emerald-400 dark:hover:border-emerald-500 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors cursor-pointer">
-            <Image className="h-8 w-8" />
-            <div className="text-center">
-              <p className="text-sm font-medium">Click to upload photo</p>
-              <p className="text-xs">PNG, JPG up to 5MB</p>
-            </div>
-          </button>
-        )}
-        {errors.photo && <p className="text-xs text-red-600 dark:text-red-400 mt-2">⚠ {errors.photo}</p>}
-      </div> */}
 
       {/* Form actions — unchanged */}
       <div className="flex gap-3">

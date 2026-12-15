@@ -31,6 +31,7 @@ const DonationHistory = () => {
 
   // Certificate month/year selector — default to current month
   const now = new Date();
+  const currentYear = now.getFullYear();
   const [certMonth, setCertMonth] = useState(now.getMonth() + 1); // 1-indexed
   const [certYear,  setCertYear]  = useState(now.getFullYear());
 
@@ -77,9 +78,9 @@ const DonationHistory = () => {
         return d ? d.getFullYear() : null;
       }).filter(Boolean)
     );
-    years.add(now.getFullYear());
+    years.add(currentYear);
     return [...years].sort((a, b) => b - a);
-  }, [completedPickups]);
+  }, [completedPickups, currentYear]);
 
   const MONTH_NAMES = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',

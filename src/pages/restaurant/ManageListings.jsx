@@ -1,5 +1,6 @@
+import { requestError, WorkflowError } from '../../utils/requestError';
 import { useState, useCallback, useMemo } from 'react';
-import { ClipboardList, RotateCcw , MessageCircle  } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import useListings from '../../hooks/useListings';
@@ -10,7 +11,7 @@ import ListingForm from '../../components/listings/ListingForm';
 import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
 import Sidebar from '../../components/layout/Sidebar';
-import { LISTING_STATUS, ROLES, ROUTES, PICKUP_STATUS } from '../../utils/constants';
+import { LISTING_STATUS, ROLES, ROUTES } from '../../utils/constants';
 import usePickups from '../../hooks/usePickups';
 import ChatWindow from '../../components/chat/ChatWindow';
 
@@ -101,7 +102,7 @@ const ManageListings = () => {
       await deleteListing(listingId);
       showSuccess('Listing deleted successfully.');
     } catch (err) {
-      showError(err.message || 'Failed to delete listing.');
+      showError(requestError(err, 'Failed to delete listing.'));
     } finally {
       setActionLoading(null);
     }
@@ -113,11 +114,11 @@ const ManageListings = () => {
     setActionLoading(listingId);
     try {
       const pickup = activePickups.find((item) => item.listingId === listingId);
-      if (!pickup) throw new Error('No active pickup found. Refresh and try again.');
+      if (!pickup) throw new WorkflowError('No active pickup found. Refresh and try again.');
       await completePickup(pickup);
       showSuccess('Pickup marked as complete! Your impact stats have been updated.');
     } catch (err) {
-      showError(err.message || 'Failed to mark as complete.');
+      showError(requestError(err, 'Failed to mark as complete.'));
     } finally {
       setActionLoading(null);
     }
@@ -125,16 +126,11 @@ const ManageListings = () => {
 
   const confirmEdit = async (formData) => {
     const listingId = editModal.listing.listingId ?? editModal.listing.id;
-    setEditModal({ open: false, listing: null });
-    setActionLoading(listingId);
-    try {
-      await updateListing(listingId, formData);
-      showSuccess('Listing updated successfully.');
-    } catch (err) {
-      showError(err.message || 'Failed to update listing.');
-    } finally {
-      setActionLoading(null);
-    }
+    await updateListing(listingId, formData);
+    setEditModal(current => current.listing === editModal.listing
+      ? { open: false, listing: null }
+      : current);
+    showSuccess('Listing updated successfully.');
   };
 
   return (

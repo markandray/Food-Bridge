@@ -2,15 +2,13 @@ import { useState, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { PlusCircle, ArrowRight, CheckCircle, RotateCcw } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
-import useListings from '../../hooks/useListings';
+import { createListing } from '../../services/listings.service';
 import ListingForm from '../../components/listings/ListingForm';
 import { ROUTES } from '../../utils/constants';
-import { updateListing } from '../../services/listings.service';
 import Sidebar from '../../components/layout/Sidebar';
 
 const PostFood = () => {
   const { userProfile }    = useAuth();
-  const { createListing }  = useListings({}, 'browse');
   const navigate           = useNavigate();
   const location           = useLocation();
   const topRef             = useRef(null);
@@ -46,30 +44,14 @@ const PostFood = () => {
 
   const [successId, setSuccessId] = useState(null);
 
-  const handleSubmit = useCallback(async (formData, photoFile, uploadPhoto) => {
-  const listingId = await createListing(
-    { ...formData, photoURL: null },
-    userProfile
-  );
-
-  if (photoFile && uploadPhoto) {
-    try {
-      const photoURL = await Promise.race([
-        uploadPhoto(photoFile, listingId),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Upload timed out')), 30000)
-        ),
-      ]);
-
-      await updateListing(listingId, { photoURL });
-    } catch (photoError) {
-      console.error('Photo upload failed:', photoError);
-    }
-  }
-
-  setSuccessId(listingId);
-  topRef.current?.scrollIntoView({ behavior: 'smooth' });
-}, [createListing, userProfile]);
+  const handleSubmit = useCallback(async (formData) => {
+    const listingId = await createListing({
+      ...formData, photoURL: null,
+      restaurantId: userProfile.uid, restaurantName: userProfile.name,
+    });
+    setSuccessId(listingId);
+    topRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [userProfile]);
 
   return (
     <div className="flex" ref={topRef}>

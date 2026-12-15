@@ -1,3 +1,4 @@
+import { requestError } from '../../utils/requestError';
 import useToast from '../../hooks/useToast';
 import { useState, useMemo, useCallback } from 'react';
 import { Search, Navigation, X } from 'lucide-react';
@@ -26,9 +27,9 @@ const BrowseListings = () => {
   const { userProfile } = useAuth();
 
   // ── City setup (Feature J) ───────────────────────────────────────────────
-  const userCities = userProfile?.cities?.length
+  const userCities = useMemo(() => userProfile?.cities?.length
     ? userProfile.cities
-    : userProfile?.city ? [userProfile.city] : [];
+    : userProfile?.city ? [userProfile.city] : [], [userProfile]);
 
   const isMultiCity = userCities.length > 1;
 
@@ -207,7 +208,7 @@ const BrowseListings = () => {
       await claimListing(listing, userProfile);
       showSuccess(`You've claimed ${listing.foodName}! Head to My Pickups to track it.`);
     } catch (err) {
-      showError(err.message || 'Failed to claim listing. Please try again.');
+      showError(requestError(err, 'Failed to claim listing. Please try again.'));
     } finally {
       setActionLoading(null);
     }

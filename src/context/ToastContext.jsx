@@ -1,8 +1,8 @@
-import { createContext, useState, useCallback } from 'react';
+import { ToastContext } from './contexts';
+import { useState, useCallback } from 'react';
 import { ToastContainer } from '../components/common/Toast';
 import { TOAST_DURATION } from '../utils/constants';
 
-export const ToastContext = createContext(null);
 let toastCounter = 0;
 
 export const ToastProvider = ({ children }) => {

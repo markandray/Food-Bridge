@@ -23,14 +23,6 @@ const generateCertificateId = (year, month) => {
   return `FB-${year}-${mm}-${random}`;
 };
 
-// Convert a Firestore Timestamp or Date to a JS Date safely
-const toDate = (ts) => {
-  if (!ts) return null;
-  if (typeof ts.toDate === 'function') return ts.toDate();
-  if (ts instanceof Date) return ts;
-  return null;
-};
-
 // Month name from 1-indexed month number
 const MONTH_NAMES = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',

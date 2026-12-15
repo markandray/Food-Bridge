@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import useResource from '../hooks/useResource';
+import { getImpactStats } from '../services/impact.service';
 import { useParams, Link } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -7,43 +8,30 @@ import Badge from '../components/common/Badge';
 import VerifiedBadge from '../components/common/VerifiedBadge';
 import ImpactCounter from '../components/dashboard/ImpactCounter';
 import StarRating from '../components/common/StarRating';
-import Spinner from '../components/common/Spinner';
 import { getRatingsForUser } from '../services/ratings.service';
-import { COLLECTIONS, ROLES, ROUTES } from '../utils/constants';
+import { ROLES, ROUTES } from '../utils/constants';
 import { formatDate } from '../utils/dateHelpers';
+
+async function loadProfile(id) {
+  const [user, impact, ratings] = await Promise.all([
+    getDoc(doc(db, 'profiles', id)), getImpactStats(id), getRatingsForUser(id),
+  ]);
+  return { profile: user.data(), impact, ratings };
+}
 
 const Profile = () => {
   const { id } = useParams();
-  const [profile,  setProfile]  = useState(null);
-  const [impact,   setImpact]   = useState(null);
-  const [ratings,  setRatings]  = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const { data, loading, error, refresh } = useResource(id, loadProfile, 'Could not load this profile.');
+  const { profile, impact, ratings } = data ?? {};
 
-  useEffect(() => {
-    if (!id) { setNotFound(true); setLoading(false); return; }
-    const fetchProfile = async () => {
-      setLoading(true);
-      try {
-        const [userSnap, impactSnap, ratingsData] = await Promise.all([
-          getDoc(doc(db, 'profiles', id)),
-          getDoc(doc(db, COLLECTIONS.IMPACT, id)),
-          getRatingsForUser(id),
-        ]);
-        if (!userSnap.exists()) { setNotFound(true); return; }
-        setProfile(userSnap.data());
-        setImpact({ totalListings: 0, totalDonationsKg: 0, totalPickups: 0,
-          mealsServed: 0, completedCount: 0, ...impactSnap.data() });
-        setRatings(ratingsData);
-      } catch (err) {
-        console.error('Profile fetch error:', err);
-        setNotFound(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProfile();
-  }, [id]);
+  if (error) {
+    return (
+      <div role="alert" className="text-center py-16">
+        <p className="text-red-600 mb-3">{error}</p>
+        <button className="text-emerald-600 underline" onClick={refresh}>Try again</button>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -65,7 +53,7 @@ const Profile = () => {
     );
   }
 
-  if (notFound || !profile) {
+  if (!profile) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">

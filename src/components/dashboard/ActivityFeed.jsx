@@ -1,10 +1,7 @@
-import { memo } from 'react';
 import { Clock } from 'lucide-react';
 import Badge from '../common/Badge';
 import { getRelativeTime } from '../../utils/dateHelpers';
 import { LISTING_STATUS, PICKUP_STATUS, STATUS_COLORS } from '../../utils/constants';
-
-const cn = (...classes) => classes.filter(Boolean).join(' ');
 
 const ActivitySkeleton = () => (
   <div className="flex items-start gap-3 py-3 animate-pulse">
@@ -27,7 +24,7 @@ const getActivityIcon = (status) => {
   return icons[status] || '📋';
 };
 
-const getActivityText = (item, role) => {
+const getActivityText = (item) => {
   if (item.type === 'listing') {
     switch (item.status) {
       case LISTING_STATUS.AVAILABLE:  return `Posted "${item.foodName}" — ${item.quantity} ${item.unit}`;
@@ -86,7 +83,7 @@ const ActivityFeed = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-slate-700 dark:text-slate-300 leading-snug">
-                    {getActivityText(item, role)}
+                    {getActivityText(item)}
                   </p>
                   <div className="flex items-center gap-2 mt-1">
                     <span className="text-xs text-slate-400 dark:text-slate-500">

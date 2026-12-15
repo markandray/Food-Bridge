@@ -12,14 +12,14 @@
 //   - Logged-out  → /login?return=/listing/:id
 //   - Logged-in NGO → /ngo/browse-listings with listingId in route state
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   MapPin, Clock, Package, Calendar,
-  Navigation, AlertCircle, Home, ExternalLink,
+  Navigation, AlertCircle, Home,
 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
-import useToast from '../hooks/useToast';
+import useResource from '../hooks/useResource';
 import Badge from '../components/common/Badge';
 import Button from '../components/common/Button';
 import MapPreview from '../components/maps/MapPreview';
@@ -68,44 +68,28 @@ const ListingNotFound = () => (
 // ---------------------------------------------------------------------------
 // Main page
 // ---------------------------------------------------------------------------
+function loadListing(key) {
+  const [listingId] = JSON.parse(key);
+  return getPublicListing(listingId);
+}
+
 const PublicListing = () => {
   const { listingId }          = useParams();
   const { currentUser, role }  = useAuth();
-  const { showSuccess, showError } = useToast();
   const navigate               = useNavigate();
 
-  const [listing,  setListing]  = useState(null);
-  const [loading,  setLoading]  = useState(true);
-  const [error,    setError]    = useState(null);
-  const [notFound, setNotFound] = useState(false);
+  const { data: listing, loading, error, refresh } = useResource(
+    listingId ? JSON.stringify([listingId, currentUser?.uid]) : null,
+    loadListing,
+    'Failed to load this listing. Please try again.'
+  );
 
-  // ── Fetch ─────────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!listingId) { setNotFound(true); setLoading(false); return; }
-
-    const fetchListing = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await getPublicListing(listingId);
-        if (!data) { setNotFound(true); return; }
-        setListing(data);
-
-        // Dynamic page title
-        document.title = `FoodBridge | ${data.foodName} — ${data.city}`;
-      } catch (err) {
-        console.error('PublicListing fetch error:', err);
-        setError('Failed to load this listing. Please try again.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchListing();
-
-    // Reset title on unmount
-    return () => { document.title = 'FoodBridge'; };
-  }, [listingId, currentUser]);
+    if (!listing) return;
+    const previous = document.title;
+    document.title = `FoodBridge | ${listing.foodName} — ${listing.city}`;
+    return () => { document.title = previous; };
+  }, [listing]);
 
   // ── Loading ───────────────────────────────────────────────────────────────
   if (loading) {
@@ -117,7 +101,7 @@ const PublicListing = () => {
   }
 
   // ── Not found ─────────────────────────────────────────────────────────────
-  if (notFound) return <ListingNotFound />;
+  if (!listing && !error) return <ListingNotFound />;
 
   // ── Error ─────────────────────────────────────────────────────────────────
   if (error) {
@@ -126,7 +110,7 @@ const PublicListing = () => {
         <AlertCircle className="h-12 w-12 text-red-400 mb-4" />
         <p className="text-red-600 dark:text-red-400 font-medium mb-2">{error}</p>
         <button
-          onClick={() => window.location.reload()}
+          onClick={refresh}
           className="text-sm text-emerald-600 dark:text-emerald-400 hover:underline font-medium"
         >
           Try again

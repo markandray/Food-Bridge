@@ -83,7 +83,7 @@ FoodBridge eliminates that coordination gap with a live, mobile-friendly platfor
 | Styling | Tailwind CSS | 4.x | Utility-first, purged in production, zero runtime CSS-in-JS |
 | Database | Firebase Firestore | 12.x | Real-time `onSnapshot`, serverless, no separate backend |
 | Auth | Firebase Auth | 12.x | Email/password + Google sign-in, session persistence, UID-keyed profiles |
-| File Storage | Firebase Storage | 12.x | Listing photo uploads with `uploadBytesResumable` progress |
+| File Storage | Firebase Storage | 12.x | Configured. Listing photo uploads are currently disabled. |
 | Icons | Lucide React | 1.x | Tree-shakeable, consistent 24px stroke-width icon set |
 | Charts | Recharts | 3.x | Bar, line, and pie charts for the analytics dashboard |
 | PDF | jsPDF | 2.x | Client-side certificate generation — no server required |
@@ -122,7 +122,7 @@ This project was built as a teaching vehicle. Every major React concept appears 
 
 | Concept | Where It Appears | Why This Tool |
 |---|---|---|
-| `useReducer` | `useListings.js` — `listingsReducer` handles `SET_LOADING`, `SET_LISTINGS`, `SET_ERROR`, `RESET` as atomic state transitions | Prevents impossible states like `{ loading: true, error: 'some error' }` simultaneously |
+| `useSubscription` | Listings, pickups, notifications and chat | Clears stale data when the active query changes |
 | `useMemo` | `filteredListings` in `useListings`; `resultLabel` in `BrowseListings`; `derivedStats` and `activityItems` in both Dashboards; `summaryStats` in `DonationHistory` and `PickupHistory`; all six tag analytics aggregations in `useAnalytics`; `listingsWithDistance`, `radiusFilteredListings`, `sortedListings` in `BrowseListings`; `certPickups` and `yearOptions` in `DonationHistory` | Avoids re-running expensive array reduce/filter/sort operations on every render |
 | `useCallback` | All action handlers passed to `React.memo`-wrapped children: `handleFilterChange`, `handleDelete`, `handleComplete`, `handleClaimClick`, `handleCancelClick`, `handleCompleteClick`, `handleChatClick`, `handleShare`, `handleUseLocation`, `handleClearLocation` | Without `useCallback`, `React.memo` on children is useless — a new function reference on every render forces a re-render regardless |
 | `useRef` | `emailRef` / `nameRef` for auto-focus on mount in `Login` and `Signup`; `topRef` in `PostFood` for scroll-to-top after submit; `prevPathnameRef` in `useScrollRestoration` to detect actual route changes; `bottomRef` in `ChatWindow` for auto-scroll to latest message | Holds a mutable value that persists across renders without triggering re-renders |
@@ -183,7 +183,7 @@ foodbridge/
 │   │   ├── useChat.js               # Firestore subcollection listener per pickup, send message, loading/error state
 │   │   ├── useDebounce.js           # Generic debounce — delays a value update by N milliseconds
 │   │   ├── useImpact.js             # Fetches impact doc, derives completionRate and mealsServed
-│   │   ├── useListings.js           # useReducer state machine + onSnapshot + useMemo filter pipeline
+│   │   ├── useListings.js           # Scoped Firestore subscription and local filtering
 │   │   ├── usePickups.js            # onSnapshot listener, derived slices (active/completed/cancelled)
 │   │   ├── useRatings.js            # Submit rating, check if already rated, fetch ratings for user
 │   │   ├── useScrollRestoration.js  # Scrolls to top on pathname change using useRef + useEffect
@@ -194,7 +194,7 @@ foodbridge/
 │   │   ├── Landing.jsx              # Public marketing page with role toggle + problem stats
 │   │   ├── Login.jsx                # Controlled form, direct Firestore role fetch, immediate navigate
 │   │   ├── NotFound.jsx             # 404 page
-│   │   ├── Profile.jsx              # Public profile page with impact stats, ratings, verified badge
+│   │   ├── Profile.jsx              # Signed-in profile page with impact stats, ratings, verified badge
 │   │   ├── PublicListing.jsx        # Public read-only listing page — no auth required; address hidden from logged-out visitors
 │   │   ├── Signup.jsx               # Role card selection, ?role= URL param support, direct navigate
 │   │   ├── ngo/
@@ -400,11 +400,14 @@ Use Node 24, the Firebase CLI and a compatible Java runtime. From the repository
 
 ```sh
 npm ci
+npm run lint
+npm test
+npm run build
 npm ci --prefix scripts
 firebase emulators:exec --only firestore --project demo-foodbridge "node --test scripts/phase1.test.mjs"
 ```
 
-The tests connect only to loopback using a demo project. They exercise real service functions with simulated identities.
+The UI tests run in jsdom without Firebase. The Firestore tests connect only to loopback using a demo project. They exercise real service functions with simulated identities.
 
 ### Existing Firebase projects
 
@@ -459,8 +462,8 @@ React Router v6.4+ data APIs (loaders, actions, error elements per route) are on
 ### Why a service layer (`src/services/`)?
 All Firestore and Firebase Auth calls are isolated in service files. Components and hooks never import from `firebase/firestore` directly. If Firebase's API changes, one file changes instead of twenty; services can be mocked in tests without touching component code.
 
-### Why `useReducer` in `useListings`?
-A listing moves through a defined, finite set of states. `useReducer` with explicit action types makes transitions visible and auditable — a state machine with named transitions is harder to break accidentally than freeform `useState`.
+### How are Firestore subscriptions managed?
+`useSubscription` scopes results to the current query, removes listeners on cleanup and ignores late events. Changing search text, tags or units filters the existing snapshot locally. `useResource` handles one-time reads and retries.
 
 ### Why client-side distance calculation instead of a Firestore geo query?
 Firestore has no native radius query. The alternatives — GeoHash libraries, Firestore GeoPoint queries, or Cloud Functions — all add significant complexity. Since NGO location is never stored in Firestore and listings are already fetched for the city, running the Haversine formula in `useMemo` over an already-loaded array is zero extra network cost, works offline, and keeps NGO coordinates fully client-side.
@@ -496,7 +499,7 @@ Chat is pickup-scoped. A top-level `messages` collection would need compound que
 
 ## 👨‍💻 Author
 
-Built by **markandray** as a portfolio project demonstrating production-grade React architecture — from `useState` to `useReducer`, `React.memo` to `ErrorBoundary`, real-time Firestore to role-based routing, subcollection chat to geocoded distance sorting.
+Built by **markandray** as a portfolio project demonstrating production-grade React architecture — from `useState` to custom hooks, `React.memo` to `ErrorBoundary`, real-time Firestore to role-based routing, subcollection chat to geocoded distance sorting.
 
 ---
 

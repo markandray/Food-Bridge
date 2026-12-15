@@ -25,7 +25,7 @@ const Navbar = () => {
 
   const {
     notifications, unreadCount, markRead, markAllRead,
-    loading: notificationsLoading,
+    loading: notificationsLoading, error: notificationError,
   } = useNotifications(currentUser?.uid ?? null);
 
   const isActive = (path) => location.pathname === path;
@@ -61,7 +61,7 @@ const Navbar = () => {
   };
 
   // Reusable toggle button — rendered in both desktop and mobile
-  const ThemeToggle = () => (
+  const themeToggle = (
     <button
       onClick={toggleTheme}
       aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -131,11 +131,11 @@ const Navbar = () => {
                   unreadCount={unreadCount}
                   onMarkRead={markRead}
                   onMarkAllRead={markAllRead}
-                  loading={notificationsLoading}
+                  loading={notificationsLoading} error={notificationError}
                 />
 
                 {/* Theme toggle — sits between bell and logout */}
-                <ThemeToggle />
+                {themeToggle}
 
                 <Button
                   variant="ghost"
@@ -150,7 +150,7 @@ const Navbar = () => {
             ) : (
               <>
                 {/* Theme toggle visible on logged-out pages too */}
-                <ThemeToggle />
+                {themeToggle}
                 <Link to={ROUTES.LOGIN}>
                   <Button variant="ghost" size="sm">Log in</Button>
                 </Link>
@@ -163,7 +163,7 @@ const Navbar = () => {
 
           {/* Mobile: theme toggle + hamburger */}
           <div className="md:hidden flex items-center gap-1">
-            <ThemeToggle />
+            {themeToggle}
             <button
               className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -193,7 +193,7 @@ const Navbar = () => {
                     unreadCount={unreadCount}
                     onMarkRead={markRead}
                     onMarkAllRead={markAllRead}
-                    loading={notificationsLoading}
+                    loading={notificationsLoading} error={notificationError}
                   />
                 </div>
               </div>

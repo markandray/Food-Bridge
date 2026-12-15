@@ -2,8 +2,6 @@ import { Search, MapPin, Package, X } from 'lucide-react';
 import { CITIES, FOOD_UNITS ,  FOOD_TAGS } from '../../utils/constants';
 import Input from '../common/Input';
 
-const cn = (...classes) => classes.filter(Boolean).join(' ');
-
 const ListingFilters = ({
   filters,
   onChange,

@@ -9,6 +9,7 @@ import {
   ShieldCheck, ShieldOff, Search, Users,
   CheckCircle, Clock, TrendingUp, RefreshCw,
 } from 'lucide-react';
+import { requestError } from '../../utils/requestError';
 import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import Sidebar from '../../components/layout/Sidebar';
@@ -49,20 +50,24 @@ const AdminDashboard = () => {
   const [activeTab, setActiveTab]         = useState('all');
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
-  const fetchNGOs = useCallback(async () => {
+  const [revision, setRevision] = useState(0);
+  const fetchNGOs = () => {
     setLoading(true);
     setError(null);
-    try {
-      const data = await getAllNGOs();
-      setNgos(data);
-    } catch (err) {
-      setError(err.message || 'Failed to load NGOs');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    setRevision(value => value + 1);
+  };
 
-  useEffect(() => { fetchNGOs(); }, [fetchNGOs]);
+  useEffect(() => {
+    let active = true;
+    getAllNGOs().then(data => {
+      if (active) setNgos(data);
+    }).catch(cause => {
+      if (active) setError(requestError(cause, 'Failed to load NGOs. Please try again.'));
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [revision]);
 
   // ── Stats ─────────────────────────────────────────────────────────────────
   const stats = useMemo(() => getVerificationStats(ngos), [ngos]);
@@ -103,7 +108,7 @@ const AdminDashboard = () => {
       );
       showSuccess(`${ngo.name} has been verified.`);
     } catch (err) {
-      showError(err.message || 'Failed to verify NGO.');
+      showError(requestError(err, 'Failed to verify NGO.'));
     } finally {
       setActionLoading(null);
     }
@@ -122,7 +127,7 @@ const AdminDashboard = () => {
       );
       showSuccess(`${ngo.name} has been unverified.`);
     } catch (err) {
-      showError(err.message || 'Failed to unverify NGO.');
+      showError(requestError(err, 'Failed to unverify NGO.'));
     } finally {
       setActionLoading(null);
     }

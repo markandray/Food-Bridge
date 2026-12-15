@@ -6,7 +6,7 @@ import {
   PieChart, Pie, Cell, Legend,
   LineChart, Line,
 } from 'recharts';
-import { BarChart2, Leaf, Users, Utensils, Clock ,Tag, TrendingUp, Award} from 'lucide-react';
+import { BarChart2, Leaf, Users, Clock, Tag, TrendingUp, Award} from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import usePickups from '../../hooks/usePickups';
 import useAnalytics from '../../hooks/useAnalytics';
@@ -79,7 +79,7 @@ const ChartTooltip = ({ active, payload, label }) => {
 // Recharts passes cx, cy, midAngle, innerRadius, outerRadius, percent, name.
 // ---------------------------------------------------------------------------
 const RADIAN = Math.PI / 180;
-const PieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, name }) => {
+const PieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
   if (percent < 0.05) return null; // skip tiny slices
   const radius = innerRadius + (outerRadius - innerRadius) * 0.55;
   const x = cx + radius * Math.cos(-midAngle * RADIAN);

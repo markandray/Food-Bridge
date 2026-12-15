@@ -38,7 +38,7 @@ const NotificationBell = memo(({
   unreadCount,
   onMarkRead,
   onMarkAllRead,
-  loading,
+  loading, error,
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef    = useRef(null);
@@ -128,6 +128,8 @@ const NotificationBell = memo(({
                   </div>
                 ))}
               </div>
+            ) : error ? (
+              <p role="alert" className="p-4 text-sm text-red-600 dark:text-red-400">{error}</p>
             ) : notifications.length === 0 ? (
               <div className="px-4 py-8 text-center">
                 <Bell className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />

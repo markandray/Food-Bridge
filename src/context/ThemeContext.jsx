@@ -1,8 +1,8 @@
-import { createContext, useState, useEffect } from 'react';
+import { ThemeContext } from './contexts';
+import { useState, useEffect } from 'react';
 
 // REACT CONCEPT: Context API — same pattern as AuthContext and ToastContext.
 // ThemeContext provides { theme, toggleTheme } to any component in the tree.
-export const ThemeContext = createContext(null);
 
 export const ThemeProvider = ({ children }) => {
   // Initialize from localStorage so the preference survives page refreshes.

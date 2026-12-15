@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
+import useSubscription from './useSubscription';
+import { useCallback } from 'react';
 import {
   subscribeToNotifications,
   markNotificationRead,
@@ -19,36 +20,9 @@ import {
  *   loading        — true until first snapshot arrives
  */
 const useNotifications = (userId) => {
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading]             = useState(true);
-
-  useEffect(() => {
-    // Don't subscribe if there's no userId — user is logged out or profile not loaded yet
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-
-    // REACT CONCEPT: useEffect cleanup — onSnapshot returns unsubscribe,
-    // which we return from the effect so React calls it when the component
-    // unmounts or userId changes. Without this, the listener would keep
-    // firing after logout, causing a "can't update state on unmounted component" warning.
-    const unsubscribe = subscribeToNotifications(
-      userId,
-      (data) => {
-        setNotifications(data);
-        setLoading(false);
-      },
-      (error) => {
-        console.error('useNotifications error:', error);
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [userId]);
+  const { data: notifications, loading, error } = useSubscription(
+    userId, subscribeToNotifications, 'Could not load notifications.'
+  );
 
   // Derived — recomputed synchronously on every render where notifications changes.
   // No useMemo needed: filtering a 10-item array is effectively free.
@@ -78,6 +52,7 @@ const useNotifications = (userId) => {
 
   return {
     notifications,
+    error,
     unreadCount,
     markRead,
     markAllRead,

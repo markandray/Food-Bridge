@@ -12,6 +12,7 @@ import {
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
+import { WorkflowError } from '../utils/requestError';
 import { auth, db } from './firebase';
 import { COLLECTIONS, LISTING_STATUS } from '../utils/constants';
 export const publicRef = (id) => doc(db, 'publicListings', id);
@@ -155,7 +156,7 @@ export const updateListing = async (listingId, updates) => {
   await runTransaction(db, async (tx) => {
     const snapshot = await tx.get(listingRef);
     if (snapshot.data()?.status !== LISTING_STATUS.AVAILABLE) {
-      throw new Error('Only available listings can be edited.');
+      throw new WorkflowError('Only available listings can be edited.');
     }
     tx.update(listingRef, { ...sanitized, updatedAt: serverTimestamp() });
     tx.set(publicRef(listingId), publicListing({ ...snapshot.data(), ...sanitized }));

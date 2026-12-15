@@ -1,3 +1,4 @@
+import { requestError } from '../../utils/requestError';
 import { useState, useEffect, useCallback } from 'react';
 import { Package, Clock, MapPin, CheckCircle, X, Navigation, MessageCircle } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
@@ -145,7 +146,7 @@ const ClaimedPickups = () => {
       await completePickupByNgo(pickup);
       showSuccess(`"${pickup.foodName}" marked as collected! Great work 🎉`);
     } catch (err) {
-      showError(err.message || 'Failed to complete pickup. Please try again.');
+      showError(requestError(err, 'Failed to complete pickup. Please try again.'));
     } finally {
       setActionLoading(null);
     }
@@ -159,7 +160,7 @@ const ClaimedPickups = () => {
       await cancelPickup(pickup.id, pickup.listingId);
       showSuccess(`Cancelled pickup of "${pickup.foodName}". The listing is now available again.`);
     } catch (err) {
-      showError(err.message || 'Failed to cancel pickup. Please try again.');
+      showError(requestError(err, 'Failed to cancel pickup. Please try again.'));
     } finally {
       setActionLoading(null);
     }

@@ -12,11 +12,12 @@ import GoogleButton from '../components/auth/GoogleButton';
 
 const Signup = () => {
   const [searchParams] = useSearchParams();
+  const initialRole = searchParams.get('role');
   const [formData, setFormData] = useState({
     name: '', email: '', password: '', phone: '',
     city: '',       // used for restaurants
     cities: [],     // NEW — used for NGOs (Feature J)
-    role: '',
+    role: [ROLES.RESTAURANT, ROLES.NGO].includes(initialRole) ? initialRole : '',
   });
   const [errors, setErrors]           = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -25,13 +26,6 @@ const Signup = () => {
   const { currentUser, role } = useAuth();
   const navigate = useNavigate();
   const nameRef  = useRef(null);
-
-  useEffect(() => {
-    const roleParam = searchParams.get('role');
-    if (roleParam === 'restaurant' || roleParam === 'ngo') {
-      setFormData((prev) => ({ ...prev, role: roleParam === 'restaurant' ? ROLES.RESTAURANT : ROLES.NGO }));
-    }
-  }, [searchParams]);
 
   useEffect(() => { nameRef.current?.focus(); }, []);
 

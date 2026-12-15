@@ -1,10 +1,10 @@
-import { createContext, useState, useEffect } from 'react';
+import { AuthContext } from './contexts';
+import { useState, useEffect } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { COLLECTIONS } from '../utils/constants';
 
-export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser]   = useState(null);
