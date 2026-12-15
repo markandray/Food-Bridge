@@ -40,6 +40,7 @@ export default function RecommendedListings({ uid, listings, loading, error, ...
     try {
       if (tags.length) localStorage.setItem(key, JSON.stringify(tags));
       else localStorage.removeItem(key);
+      window.dispatchEvent(new Event('foodbridge:preferences'));
       setSaved(true);
     } catch {
       setSaved(false);

@@ -101,3 +101,10 @@ export function recommendListings(listings, { now, requests = [], history = [], 
   // Stable ties preserve the incoming order (newest first).
   return ranked.sort((a, b) => b.score - a.score).map(({ item }) => item);
 }
+
+// Keep alert eligibility consistent with the Recommended view, including pickup deadlines.
+export function donationMatches(listings, preferred, now) {
+  if (!preferred.length) return [];
+  const candidates = listings.filter(item => preferred.some(tag => tagsOf(item).includes(tag)));
+  return recommendListings(candidates, { preferred, now }).slice(0, 3);
+}

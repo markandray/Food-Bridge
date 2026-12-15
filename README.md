@@ -391,7 +391,7 @@ Subcollection — one thread per pickup.
 
 ## 🔐 Firestore security and rollout
 
-[firestore.rules](firestore.rules) is the deployable ruleset. Claims link a listing to one active pickup. Cancellation and completion must update both records together. The application writes completion counters and chat events in that transaction. Notifications are best effort after commit.
+[firestore.rules](firestore.rules) is the deployable ruleset. Claims link a listing to one active pickup. Cancellation and completion must update both records together. The application writes completion counters and chat events in that transaction. The restaurant cancellation notification is part of the cancellation transaction. Claim and completion notifications are best effort after commit.
 
 Signed-in users can browse listings, including pickup addresses. Anonymous links read only an allowlisted copy in `publicListings/{id}`. Keep contact details out of public descriptions and photos. Signed-in profile pages use `profiles/{uid}`, which omits phone and email. Only the account owner and administrators can read private user records.
 
@@ -427,6 +427,14 @@ Open the bell in the top bar to see recent activity and active pickup reminders.
 Restaurants and NGOs each use one additional Firestore listener scoped to their claimed pickups. This consumes Firestore read quota. A shared browser timer refreshes deadlines every ten seconds and on tab return without polling Firestore. Reminders work while the app is open and do not use push delivery, scheduled jobs or reminder writes.
 
 The claim transaction and Firestore rules reject new claims after a specified pickup window closes. Include the updated rules when releasing this change. Existing claims can still be reconciled.
+
+### Notification preferences and cancellation reasons
+
+Open the bell and expand **Notification preferences**. Settings apply to the current account in this browser. Turning off the unread badge leaves the activity list intact. Turning off pickup reminders stops the reminder listener.
+
+NGOs can choose tags in **Browse Listings → Recommended → Food preferences**, then enable **Donation matches** in the bell. While the app is open, an opt-in listener checks the 20 newest listings across saved cities and shows up to three available matches with time left. It uses Firestore reads, stops when disabled or when no tags remain, and creates no notification documents. Matches link to listing details and stay separate from unread counts.
+
+When cancelling a pickup, choose a reason. It appears in NGO pickup history and in the restaurant's notification. Deploy the updated Firestore rules before the new client so cancellations can save the reason and notification together. Older clients can still cancel without a reason.
 
 ### Recommended donations
 

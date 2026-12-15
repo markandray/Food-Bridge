@@ -1,3 +1,4 @@
+import useAlertPreferences from '../../hooks/useAlertPreferences';
 import useSubscription from '../../hooks/useSubscription';
 import { subscribeToActivePickups } from '../../services/pickups.service';
 import { useRef, useState } from 'react';
@@ -31,14 +32,16 @@ const Navbar = () => {
     loading: notificationsLoading, error: notificationError,
   } = useNotifications(currentUser?.uid ?? null);
 
+  const preferences = useAlertPreferences(currentUser?.uid, userProfile);
   const participant = role === ROLES.NGO ? 'ngoId' : role === ROLES.RESTAURANT ? 'restaurantId' : null;
   const { data: pickups, error: pickupError } = useSubscription(
-    currentUser && participant ? JSON.stringify([participant, currentUser.uid]) : null,
+    currentUser && participant && preferences.reminders ? JSON.stringify([participant, currentUser.uid]) : null,
     subscribeToActivePickups, 'Pickup reminders unavailable.'
   );
   const bell = (
     <NotificationBell
       key={currentUser?.uid}
+      preferences={preferences}
       notifications={notifications}
       unreadCount={unreadCount}
       onMarkRead={markRead}
@@ -47,7 +50,7 @@ const Navbar = () => {
       error={notificationError}
       pickups={pickups}
       pickupError={pickupError}
-      pickupPath={role === ROLES.NGO ? ROUTES.NGO_CLAIMED_PICKUPS : ROUTES.RESTAURANT_MANAGE_LISTINGS}
+      pickupPath={participant && (role === ROLES.NGO ? ROUTES.NGO_CLAIMED_PICKUPS : ROUTES.RESTAURANT_MANAGE_LISTINGS)}
     />
   );
 

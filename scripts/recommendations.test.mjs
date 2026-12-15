@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommendListings } from '../src/utils/recommendations.js';
+import { donationMatches, recommendListings } from '../src/utils/recommendations.js';
 
 const now = Date.UTC(2026, 11, 15, 10);
 const hours = n => new Date(now + n * 3600000);
@@ -57,4 +57,13 @@ test('non-veg is not a vegetarian request match and Hindi food names work', () =
   const [result] = rank([{ ...rice, foodName: 'सादे चावल' }],
     { requests: [{ ...need, foodName: 'चावल' }] });
   assert.match(result.matchReasons[0], /चावल/);
+});
+
+test('match alerts require an exact saved tag and an open pickup opportunity', () => {
+  const items = [fruit, { ...rice, status: 'claimed' }, { ...rice, expiryTime: hours(-1) },
+    { ...rice, pickupWindowEnd: hours(0) }, rice];
+  assert.deepEqual(donationMatches(items, [], now), []);
+  assert.deepEqual(donationMatches(items, ['rice'], now).map(item => item.id), ['one']);
+  assert.deepEqual(donationMatches([{ ...rice, tags: ['non-veg'] }], ['veg'], now), []);
+  assert.equal(donationMatches([rice, rice, rice, rice], ['rice'], now).length, 3);
 });

@@ -8,6 +8,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   onSnapshot,
   serverTimestamp,
   Timestamp,
@@ -47,6 +48,7 @@ export const subscribeToListings = (filters = {}, callback, onError) => {
   }
 
   constraints.push(orderBy('createdAt', 'desc'));
+  if (filters.maxResults) constraints.push(limit(filters.maxResults));
 
   const q = query(listingsRef, ...constraints);
 
