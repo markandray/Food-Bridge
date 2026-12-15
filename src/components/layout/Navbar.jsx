@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   HandHeart, Utensils, Menu, X, LogOut, LayoutDashboard,
@@ -15,6 +15,7 @@ import NotificationBell from '../notifications/NotificationBell';
 const cn = (...classes) => classes.filter(Boolean).join(' ');
 
 const Navbar = () => {
+  const menuToggle = useRef(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut]         = useState(false);
 
@@ -77,7 +78,12 @@ const Navbar = () => {
   );
 
   return (
-    <nav className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-40">
+    <nav onKeyDown={event => {
+      if (mobileMenuOpen && event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        menuToggle.current.focus();
+      }
+    }} className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
 
@@ -169,6 +175,9 @@ const Navbar = () => {
             <button
               className="p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              ref={menuToggle}
+              aria-expanded={mobileMenuOpen}
+              aria-controls={mobileMenuOpen ? 'mobile-menu' : undefined}
               aria-label="Toggle mobile menu"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -179,7 +188,7 @@ const Navbar = () => {
 
       {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="xl:hidden border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 pb-4 pt-2">
+        <div id="mobile-menu" className="xl:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto break-words border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 pb-4 pt-2">
           {currentUser ? (
             <>
               <div className="mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">

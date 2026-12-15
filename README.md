@@ -409,9 +409,16 @@ npm test
 npm run build
 npm run test:integration
 npm run test:hosting
+npm run test:pwa
 ```
 
 The integration command starts local Auth and Firestore emulators for `demo-foodbridge`. It runs expiration and security tests, then browser sessions for all three roles. Hosting checks use the built `dist` directory on port 5002. No production credentials are needed.
+
+### Mobile and offline access
+
+On supported browsers, use Install app or Add to Home Screen. The production service worker caches only the reconnect page and its icon. Reconnect and check My Pickups before retrying a claim. The open app shows a warning when the browser reports it is offline.
+
+The mobile Chrome test uses the latest build. For a local build without production credentials, run `VITE_FIREBASE_API_KEY=demo-key VITE_FIREBASE_PROJECT_ID=demo-foodbridge VITE_FIREBASE_AUTH_DOMAIN=localhost npm run build` before `npm run test:pwa`.
 
 ### Recommended donations
 

@@ -5,6 +5,7 @@ const cn = (...classes) => classes.filter(Boolean).join(' ');
 const Input = forwardRef(({
   label,
   name,
+  id = name,
   type = 'text',
   value,
   onChange,
@@ -23,7 +24,7 @@ const Input = forwardRef(({
   return (
     <div className={cn('flex flex-col gap-1', className)}>
       {label && (
-        <label htmlFor={name} className="text-sm font-medium text-slate-700 dark:text-slate-300">
+        <label htmlFor={id} className="text-sm font-medium text-slate-700 dark:text-slate-300">
           {label}
           {required && <span className="text-red-500 ml-1" aria-label="required">*</span>}
         </label>
@@ -36,7 +37,9 @@ const Input = forwardRef(({
         )}
         <input
           ref={ref}
-          id={name}
+          id={id}
+          aria-invalid={hasError || undefined}
+          aria-describedby={id && (hasError || hint) ? id + '-description' : undefined}
           name={name}
           type={type}
           value={value}
@@ -61,12 +64,12 @@ const Input = forwardRef(({
         />
       </div>
       {hasError && (
-        <p className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1" role="alert">
+        <p id={id && id + '-description'} className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1" role="alert">
           <span>⚠</span> {error}
         </p>
       )}
       {!hasError && hint && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+        <p id={id && id + '-description'} className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
       )}
     </div>
   );

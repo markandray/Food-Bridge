@@ -7,7 +7,7 @@ const useScrollRestoration = () => {
 
   useEffect(() => {
     if (prevPathnameRef.current !== pathname) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
       prevPathnameRef.current = pathname;
     }
   }, [pathname]);

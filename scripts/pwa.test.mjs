@@ -14,12 +14,17 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   });
   browser = await chromium.launch(existsSync(chrome) ? { executablePath: chrome } : {});
   const baseURL = server.resolvedUrls.local[0];
-  const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true });
+  const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.locator('input[name=email]').waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.getByRole('link', { name: 'Skip to content' }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement.id === 'main-content');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const manifest = await page.evaluate(async () => {
     const url = document.querySelector('[rel=manifest]').href;
     return (await fetch(url)).json();

@@ -68,6 +68,7 @@ const ListingFilters = ({
               name="searchTerm"
               value={filters.searchTerm || ''}
               onChange={handleChange}
+              aria-label="Search food or restaurant"
               placeholder="Search food or restaurant..."
               icon={Search}
               inputClassName="text-sm"
@@ -80,7 +81,7 @@ const ListingFilters = ({
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none z-10">
               <MapPin className="h-4 w-4 text-slate-400 dark:text-slate-500" />
             </div>
-            <select name="city" value={filters.city || ''} onChange={handleChange} className={selectClasses}>
+            <select name="city" aria-label="City" value={filters.city || ''} onChange={handleChange} className={selectClasses}>
               <option value="">All cities</option>
               {CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
             </select>
@@ -92,7 +93,7 @@ const ListingFilters = ({
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none z-10">
               <Package className="h-4 w-4 text-slate-400 dark:text-slate-500" />
             </div>
-            <select name="unit" value={filters.unit || ''} onChange={handleChange} className={selectClasses}>
+            <select name="unit" aria-label="Quantity unit" value={filters.unit || ''} onChange={handleChange} className={selectClasses}>
               <option value="">All units</option>
               {FOOD_UNITS.map(({ value, label }) => (
                 <option key={value} value={value}>{label}</option>
@@ -104,7 +105,7 @@ const ListingFilters = ({
         {showStatus && statusOptions.length > 0 && (
           <div className="relative min-w-[150px]">
             <select
-              name="status" value={filters.status || ''} onChange={handleChange}
+              name="status" aria-label="Listing status" value={filters.status || ''} onChange={handleChange}
               className={selectClasses.replace('pl-9', 'px-3')}
             >
               <option value="">All statuses</option>
@@ -139,7 +140,7 @@ const ListingFilters = ({
         {showRadius && (
           <div className="relative min-w-[160px]">
             <select
-              name="radius"
+              name="radius" aria-label="Distance radius"
               value={filters.radius || ''}
               onChange={handleChange}
               disabled={!locationAvailable}
@@ -175,6 +176,7 @@ const ListingFilters = ({
                   <button
                     key={value}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => {
                       onTagsChange(
                         isActive

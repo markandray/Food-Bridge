@@ -52,9 +52,10 @@ const PageLoadingFallback = () => (
 const AppLayout = () => (
   <div className="min-h-screen flex flex-col bg-slate-50">
     <ScrollRestorer />
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-white focus:text-black focus:p-4">Skip to content</a>
     <Navbar />
     <ConnectionStatus />
-    <main className="flex-1">
+    <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-16">
       <Suspense fallback={<PageLoadingFallback />}>
         <Outlet />
       </Suspense>

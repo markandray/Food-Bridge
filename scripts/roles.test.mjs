@@ -84,7 +84,18 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   await restaurant.getByText('Listing posted successfully!').waitFor();
   await ngo.setViewportSize({ width: 390, height: 844 });
   await button(ngo, 'Toggle mobile menu').click();
+  assert.equal(await button(ngo, 'Toggle mobile menu').getAttribute('aria-expanded'), 'true');
+  await ngo.getByRole('link', { name: 'Requests', exact: true }).focus();
+  await ngo.keyboard.press('Escape');
+  await ngo.waitForFunction(label => document.activeElement.getAttribute('aria-label') === label || document.activeElement.textContent.trim() === label, 'Toggle mobile menu');
+  await button(ngo, 'Toggle mobile menu').click();
   await ngo.getByRole('link', { name: 'Requests', exact: true }).click();
+  await button(ngo, 'New request').click();
+  const dialog = ngo.getByRole('dialog', { name: 'New food request' });
+  await dialog.waitFor();
+  assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)));
+  await ngo.keyboard.press('Escape');
+  await ngo.waitForFunction(label => document.activeElement.getAttribute('aria-label') === label || document.activeElement.textContent.trim() === label, 'New request');
   await button(ngo, 'New request').click();
   await ngo.locator('[name=foodName]').fill(foodName);
   await ngo.locator('[name=quantity]').fill('4');
