@@ -32,6 +32,8 @@ export const subscribeToListings = (filters = {}, callback, onError) => {
   // Firestore supports up to 30 values in an "in" array
   if (filters?.cities && filters.cities.length > 1) {
     constraints.push(where('city', 'in', filters.cities));
+  } else if (filters?.cities?.length === 1) {
+    constraints.push(where('city', '==', filters.cities[0]));
   } else if (filters?.city) {
     constraints.push(where('city', '==', filters.city));
   }

@@ -61,7 +61,7 @@ const ListingFilters = ({
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
         {showSearch && (
           <div className="flex-1 min-w-0">
             <Input
@@ -119,12 +119,13 @@ const ListingFilters = ({
         {showSort && (
           <div className="relative min-w-[160px]">
             <select
-              name="sort"
+              name="sort" aria-label="Sort listings"
               value={filters.sort || ''}
               onChange={handleChange}
               className={selectClasses.replace('pl-9', 'px-3')}
             >
               <option value="">Default order</option>
+              <option value="recommended">Recommended</option>
               <option value="nearest" disabled={!locationAvailable}>
                 {locationAvailable ? 'Nearest first' : 'Nearest first (enable location)'}
               </option>

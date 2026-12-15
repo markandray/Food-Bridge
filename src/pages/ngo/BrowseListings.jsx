@@ -5,6 +5,7 @@ import { Search, Navigation, X } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import useListings from '../../hooks/useListings';
 import useDebounce from '../../hooks/useDebounce';
+import RecommendedListings from '../../components/listings/RecommendedListings';
 import ListingGrid from '../../components/listings/ListingGrid';
 import ListingFilters from '../../components/listings/ListingFilters';
 import Modal from '../../components/common/Modal';
@@ -113,12 +114,7 @@ const BrowseListings = () => {
   // Runs only when listings array or ngoLocation changes.
   const listingsWithDistance = useMemo(() => {
     return listings.map((listing) => {
-      if (
-        !ngoLocation?.latitude || !ngoLocation?.longitude ||
-        !listing.location?.latitude || !listing.location?.longitude
-      ) {
-        return { ...listing, distanceKm: null };
-      }
+      if (!ngoLocation || !listing.location) return { ...listing, distanceKm: null };
       const distanceKm = calculateDistanceKm(
         ngoLocation.latitude,
         ngoLocation.longitude,
@@ -212,6 +208,11 @@ const BrowseListings = () => {
     } finally {
       setActionLoading(null);
     }
+  };
+
+  const gridProps = {
+    listings: sortedListings, loading, error, role: ROLES.NGO,
+    onClaim: handleClaimClick, actionLoading, ngoLocation,
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -335,29 +336,27 @@ const BrowseListings = () => {
             />
           </div>
 
-          {!loading && (
+          {!loading && filters.sort !== 'recommended' && (
             <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{resultLabel}</p>
           )}
 
-          <ListingGrid
-            listings={sortedListings}
-            loading={loading}
-            error={error}
-            role={ROLES.NGO}
-            onClaim={handleClaimClick}
-            actionLoading={actionLoading}
-            ngoLocation={ngoLocation}
-            emptyTitle="No available listings"
-            emptyDescription={
-              filters.radius && ngoLocation
-                ? `No food available within ${filters.radius} km of your location. Try a larger radius.`
-                : isMultiCity
-                  ? `No food available in ${activeCities.join(', ')} right now. Check back soon!`
-                  : filters.city
-                    ? `No food available in ${filters.city} right now. Check back soon!`
-                    : 'No food listings available. Try changing your filters.'
-            }
-          />
+          {filters.sort === 'recommended' ? (
+            <RecommendedListings key={userProfile.uid} uid={userProfile.uid} {...gridProps} />
+          ) : (
+            <ListingGrid
+              {...gridProps}
+              emptyTitle="No available listings"
+              emptyDescription={
+                filters.radius && ngoLocation
+                  ? `No food available within ${filters.radius} km of your location. Try a larger radius.`
+                  : isMultiCity
+                    ? `No food available in ${activeCities.join(', ')} right now. Check back soon!`
+                    : filters.city
+                      ? `No food available in ${filters.city} right now. Check back soon!`
+                      : 'No food listings available. Try changing your filters.'
+              }
+            />
+          )}
 
           {/* Claim confirmation modal */}
           <Modal

@@ -7,6 +7,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -67,6 +68,13 @@ export async function claimListing(listingId, ngo, offer = null) {
   await createNotification(listing.restaurantId, NOTIFICATION_TYPES.LISTING_CLAIMED,
     `${ngo.name} claimed your listing for "${listing.foodName}".`, listingId, ref.id);
   return ref.id;
+}
+
+// Reuse the NGO + claimedAt index. Only completed entries contribute to the profile.
+export function subscribeRecentPickups(ngoId, receive, fail) {
+  const source = query(collection(db, COLLECTIONS.PICKUPS),
+    where('ngoId', '==', ngoId), orderBy('claimedAt', 'desc'), limit(25));
+  return onSnapshot(source, snapshot => receive(snapshot.docs.map(item => item.data())), fail);
 }
 
 export const subscribeToNgoPickups = (ngoId, callback, onError) => {

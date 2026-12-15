@@ -40,7 +40,7 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
     const email = role + run + '@example.org';
     const { uid } = await getAuth(app).createUser({ email, password, emailVerified: true });
     const profile = { name: role + run, role, city: 'Delhi', photoURL: null, createdAt: Timestamp.now(), isVerified: false };
-    await db.collection('users').doc(uid).set({ ...profile, uid, email, cities: ['Delhi'], phone: '9000000000' });
+    await db.collection('users').doc(uid).set({ ...profile, uid, email, cities: role === 'ngo' ? ['Delhi', 'Mumbai'] : ['Delhi'], phone: '9000000000' });
     await db.collection('profiles').doc(uid).set(profile);
     const page = await browser.newPage({ baseURL, timezoneId: 'UTC' });
     page.on('console', msg => {
@@ -79,6 +79,7 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   }
   await restaurant.selectOption('[name=unit]', 'kg');
   await restaurant.selectOption('[name=city]', 'Delhi');
+  await button(restaurant, '🍚 Rice').click();
   await button(restaurant, 'Post Listing').click();
   await restaurant.getByText('Listing posted successfully!').waitFor();
   await ngo.setViewportSize({ width: 390, height: 844 });
@@ -89,6 +90,35 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   await ngo.locator('[name=quantity]').fill('4');
   await ngo.locator('[name=neededBy]').fill(future(3));
   await button(ngo, 'Publish request').click();
+  await button(ngo, 'View offers').waitFor();
+
+  // A newer, unrelated donation should move below the open request match.
+  const otherName = 'Apples ' + run;
+  await db.collection('listings').add({
+    foodName: otherName, restaurantName: 'Orchard', restaurantId: 'orchard', status: 'available',
+    city: 'Mumbai', unit: 'boxes', quantity: 1, createdAt: Timestamp.now(), tags: ['fruits'],
+    pickupWindowStart: Timestamp.now(), pickupWindowEnd: new Date(future(2) + 'Z'), expiryTime: new Date(future(4) + 'Z'),
+  });
+  await ngo.goto('/ngo/browse-listings');
+  const sort = ngo.getByLabel('Sort listings');
+  await ngo.getByRole('heading', { name: otherName }).waitFor();
+  await sort.selectOption('recommended');
+  await ngo.getByText(/Similar to your request:/).waitFor();
+  const titles = ngo.locator('h3').filter({ hasText: run });
+  assert.deepEqual(await titles.allTextContents(), [foodName, otherName]);
+  const settings = ngo.getByRole('region', { name: 'Recommendation settings' });
+  await settings.locator('summary').click();
+  await button(settings, '🍚 Rice').click();
+  await ngo.getByText('Preferred: rice', { exact: true }).waitFor();
+  assert.ok(await ngo.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await button(ngo, 'Mumbai').click();
+  await ngo.getByText('1 listing with time left for pickup').waitFor();
+  assert.deepEqual(await titles.allTextContents(), [foodName]);
+  await sort.selectOption('recent');
+  await settings.waitFor({ state: 'detached' });
+  await sort.selectOption('recommended');
+  await ngo.getByText('Preferred: rice', { exact: true }).waitFor();
+  await ngo.getByRole('link', { name: 'Review requests' }).click();
   await button(ngo, 'View offers').click();
   await restaurant.goto('/requests');
   const card = restaurant.locator('article').filter({ hasText: foodName });

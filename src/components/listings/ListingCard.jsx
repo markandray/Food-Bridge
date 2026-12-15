@@ -42,10 +42,7 @@ const ListingCard = memo(({
   // Returns null silently when either is missing — no badge rendered.
   const distanceLabel = (() => {
     if (role !== ROLES.NGO) return null;
-    if (
-      !ngoLocation?.latitude || !ngoLocation?.longitude ||
-      !listing.location?.latitude || !listing.location?.longitude
-    ) return null;
+    if (!ngoLocation || !listing.location) return null;
 
     const km = calculateDistanceKm(
       ngoLocation.latitude,
@@ -149,6 +146,12 @@ const ListingCard = memo(({
               </span>
             )}
           </div>
+
+          {role === ROLES.NGO && listing.matchReasons?.length > 0 && (
+            <ul aria-label="Why this listing" className="mt-3 space-y-1 border-l-2 border-emerald-400 pl-3 text-xs font-medium leading-5 text-emerald-800 dark:text-emerald-300">
+              {listing.matchReasons.map(reason => <li key={reason} className="break-words">{reason}</li>)}
+            </ul>
+          )}
 
           {/* Feature L: tags — only rendered when present.
               Old listings without a tags field show nothing here. */}

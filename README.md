@@ -36,6 +36,7 @@ FoodBridge eliminates that coordination gap with a live, mobile-friendly platfor
 ### 🤝 For NGOs
 - Sign up with city selection — browse is automatically scoped to that city; multi-city NGOs can toggle between cities
 - Browse all available listings in real time with search, city, unit, and category tag filters
+- **Recommended** — rank donations locally using open requests, food preferences, past pickups, collection times and optional distance
 - **Nearby listings** — click "Use my location" to see the distance to each listing and sort by nearest first; filter by radius (5 / 10 / 25 / 50 km)
 - **Verified NGO badge** — verified accounts display a purple shield badge throughout the platform
 - Claim a listing in one click — confirmation modal before committing
@@ -411,6 +412,14 @@ npm run test:hosting
 ```
 
 The integration command starts local Auth and Firestore emulators for `demo-foodbridge`. It runs expiration and security tests, then browser sessions for all three roles. Hosting checks use the built `dist` directory on port 5002. No production credentials are needed.
+
+### Recommended donations
+
+NGOs can select **Browse Listings → Sort listings → Recommended**. The current search, city, unit, radius and tag filters still apply. Food preferences inside the recommendation panel boost categories without hiding alternatives. They are stored per account in this browser and can be cleared there. The default sort is unchanged.
+
+The browser compares listing names and tags with open requests in the same city, checking the pickup deadline and comparing quantities only for equal units. It builds a content profile from completed entries among the latest 25 pickups, weighting recent collections more heavily with a 30-day half-life. Cosine similarity, preferred tags, optional distance and collection timing refine the order. Ties retain the incoming listing order. The view checks the clock every 30 seconds and omits expired or closed windows.
+
+Only Recommended mode subscribes to these additional requests and pickups. Those reads use the existing Firestore quota. There is no external AI service, paid API, new index or background job. The NGO’s coordinates stay on the device. Matching uses words and tags, so review quantities and ingredients directly. Suggestions are not dietary guarantees or confirmed offers. Claiming a donation from Browse does not close a request. Accept an offer in Requests to do both together.
 
 ### Food requests
 
