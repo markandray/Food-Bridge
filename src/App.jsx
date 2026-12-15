@@ -31,7 +31,7 @@ const Analytics           = lazy(() => import('./pages/restaurant/Analytics'));
 
 const NgoDashboard        = lazy(() => import('./pages/ngo/Dashboard'));
 const AdminDashboard      = lazy(() => import('./pages/admin/AdminDashboard'));
-const AdminSetup          = lazy(() => import('./pages/admin/AdminSetup'));
+
 const BrowseListings      = lazy(() => import('./pages/ngo/BrowseListings'));
 const ClaimedPickups      = lazy(() => import('./pages/ngo/ClaimedPickups'));
 const PickupHistory       = lazy(() => import('./pages/ngo/PickupHistory'));
@@ -82,17 +82,13 @@ const router = createBrowserRouter([
         ),
       },
 
-      // PUBLIC — no ProtectedRoute wrapper.
-      // Any visitor (logged in or not) can view a restaurant or NGO profile.
-      // ROUTES.PROFILE = '/profile/:id' — the :id segment is the Firebase Auth UID.
       {
         path: ROUTES.PROFILE,
-        element: <Profile />,
+        element: <ProtectedRoute><Profile /></ProtectedRoute>,
       },
 
-      // PUBLIC — no ProtectedRoute wrapper.
       // Any visitor (logged in or not) can view a single listing.
-      // Firestore rule: allow get: if true — no auth needed for single-doc fetch.
+      // Guests can fetch one address-free publicListings document.
       // ROUTES.PUBLIC_LISTING = '/listing/:listingId'
       {
         path: ROUTES.PUBLIC_LISTING,
@@ -184,13 +180,6 @@ const router = createBrowserRouter([
             <AdminDashboard />
           </ProtectedRoute>
         ),
-      },
-
-      // Hidden admin setup — no ProtectedRoute, but code-gated inside the page.
-      // Not linked anywhere in the UI — navigate to /admin/setup directly.
-      {
-        path: '/admin/setup',
-        element: <AdminSetup />,
       },
 
       { path: ROUTES.NOT_FOUND, element: <NotFound /> },

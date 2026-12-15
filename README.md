@@ -47,7 +47,7 @@ FoodBridge eliminates that coordination gap with a live, mobile-friendly platfor
 - Tabbed pickup history: Completed and Cancelled with aggregate stats, CSV export, and restaurant ratings per tab
 
 ### 🛡 For Admins
-- Hidden setup route (`/admin/setup`) with invite-code-gated role promotion — no public admin signup
+- Trusted operators provision administrators with the Firebase Admin SDK
 - **NGO Verification Panel** — view all registered NGOs, search by name/email/city, filter by pending/verified status
 - One-click Verify / Unverify actions — stores `verifiedAt` timestamp and admin UID
 - Stats cards: Total NGOs, Verified, Pending, Verification Rate
@@ -58,7 +58,7 @@ FoodBridge eliminates that coordination gap with a live, mobile-friendly platfor
 - Shows food name, restaurant, quantity, tags, expiry, pickup window, city, and status
 - Exact pickup address and map hidden from logged-out visitors; shown to authenticated NGOs
 - "Sign in as an NGO to claim" CTA for logged-out visitors with login/signup buttons
-- Verified NGO badge visible on public NGO profile pages
+- Signed-in members can see verified badges on NGO profiles
 
 ### 🔄 Platform-Level
 - **Role-based routing** — restaurant, NGO, and admin roles enforced at React Router (`ProtectedRoute`) and Firestore security rules level
@@ -191,7 +191,6 @@ foodbridge/
 │   ├── pages/
 │   │   ├── admin/
 │   │   │   ├── AdminDashboard.jsx   # NGO verification panel: search, tabs, verify/unverify actions, stats
-│   │   │   └── AdminSetup.jsx       # Hidden invite-code-gated route for promoting a user to admin
 │   │   ├── Landing.jsx              # Public marketing page with role toggle + problem stats
 │   │   ├── Login.jsx                # Controlled form, direct Firestore role fetch, immediate navigate
 │   │   ├── NotFound.jsx             # 404 page
@@ -210,16 +209,16 @@ foodbridge/
 │   │       ├── ManageListings.jsx   # All listings with status filter, edit, delete, complete, post again, chat
 │   │       └── PostFood.jsx         # Listing creation form with Post Again template support
 │   ├── services/
-│   │   ├── admin.service.js         # getAllNGOs, verifyNGO, unverifyNGO, getVerificationStats, promoteToAdmin
+│   │   ├── admin.service.js         # getAllNGOs, verifyNGO, unverifyNGO, getVerificationStats
 │   │   ├── analytics.service.js     # Pure aggregation functions — no Firestore calls; receive completedPickups[]
 │   │   ├── auth.service.js          # signupUser (atomic cleanup), loginUser, logoutUser, Google sign-in, getFriendlyAuthError
-│   │   ├── chat.service.js          # subscribeToMessages, sendMessage (with notification), createSystemMessage
+│   │   ├── chat.service.js          # subscribeToMessages, sendMessage (with notification)
 │   │   ├── firebase.js              # initializeApp singleton — exports auth, db, storage
 │   │   ├── geocoding.service.js     # geocodeAddress(address, city) → { latitude, longitude } | null
-│   │   ├── impact.service.js        # getImpactStats, initImpactDoc, incrementListingCount, recordCompletedDonation
-│   │   ├── listings.service.js      # subscribeToListings, createListing, updateListing, claimListing, completeListing, deleteListing, getPublicListing
+│   │   ├── impact.service.js        # getImpactStats
+│   │   ├── listings.service.js      # subscribeToListings, createListing, updateListing, deleteListing, getPublicListing
 │   │   ├── notifications.service.js # createNotification, subscribeToNotifications, markNotificationRead, markAllRead, upsertMessageNotification
-│   │   ├── pickups.service.js       # createPickup, subscribeToPickups, cancelPickup, completePickup, completePickupByNgo
+│   │   ├── pickups.service.js       # claimListing, subscribeToNgoPickups, subscribeToRestaurantPickups, cancelPickup, completePickup, completePickupByNgo
 │   │   └── ratings.service.js       # submitRating, hasRatedPickup, getRatingsForUser
 │   ├── utils/
 │   │   ├── constants.js             # COLLECTIONS, ROLES, LISTING_STATUS, PICKUP_STATUS, FOOD_UNITS, FOOD_TAGS, CITIES, ROUTES, buildPublicListingPath, STATUS_COLORS, KG_TO_MEALS_RATIO
@@ -247,7 +246,7 @@ foodbridge/
 
 ## 🗄 Firestore Data Model
 
-All collection names are defined as constants in `src/utils/constants.js`. No raw strings appear in components or services.
+The core collections are listed below. The rollout section describes the profile and listing copies.
 
 ### `users/{userId}`
 
@@ -266,7 +265,7 @@ All collection names are defined as constants in `src/utils/constants.js`. No ra
   isVerified: boolean,            // defaults to false for old documents
   verifiedAt: Timestamp | null,
   verifiedBy: string | null,      // admin UID
-  promotedAt: Timestamp | null,   // set by AdminSetup
+  promotedAt: Timestamp | null,   // set by scripts/admin.mjs
 }
 ```
 
@@ -289,6 +288,7 @@ All collection names are defined as constants in `src/utils/constants.js`. No ra
   location:          { latitude: number, longitude: number } | null,  // geocoded on create/edit
   tags:              string[],    // from FOOD_TAGS constant; empty array for old listings
   status:            "available" | "claimed" | "completed" | "expired",
+  activePickupId:    string | null,
   claimedBy:         string | null,
   claimedByName:     string | null,
   claimedAt:         Timestamp | null,
@@ -388,83 +388,35 @@ Subcollection — one thread per pickup.
 
 ---
 
-## 🔐 Firestore Security Rules
+## 🔐 Firestore security and rollout
 
-Security is enforced at two layers: `ProtectedRoute` (client-side UX) and Firestore rules (server-side enforcement). Client checks are for user experience; Firestore rules are the real security boundary.
+[firestore.rules](firestore.rules) is the deployable ruleset. Claims link a listing to one active pickup. Cancellation and completion must update both records together. The application writes completion counters and chat events in that transaction. Notifications are best effort after commit.
 
-```js
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
+Signed-in users can browse listings, including pickup addresses. Anonymous links read only an allowlisted copy in `publicListings/{id}`. Keep contact details out of public descriptions and photos. Signed-in profile pages use `profiles/{uid}`, which omits phone and email. Only the account owner and administrators can read private user records.
 
-    function isSignedIn() { return request.auth != null; }
+### Local tests
 
-    function currentUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
+Use Node 24, the Firebase CLI and a compatible Java runtime. From the repository root run
 
-    function isAdmin() {
-      return isSignedIn() && currentUserData().role == 'admin';
-    }
-
-    function isPickupParticipant(pickupId) {
-      return isSignedIn() && (
-        get(/databases/$(database)/documents/pickups/$(pickupId)).data.restaurantId == request.auth.uid ||
-        get(/databases/$(database)/documents/pickups/$(pickupId)).data.ngoId == request.auth.uid
-      );
-    }
-
-    match /listings/{listingId} {
-      allow get:    if true;                   // public listing page
-      allow list:   if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.restaurantId == request.auth.uid;
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn() && (resource.data.restaurantId == request.auth.uid || isAdmin());
-    }
-
-    match /pickups/{pickupId} {
-      allow read:   if isSignedIn() && (resource.data.restaurantId == request.auth.uid || resource.data.ngoId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.ngoId == request.auth.uid;
-      allow update: if isSignedIn() && (resource.data.restaurantId == request.auth.uid || resource.data.ngoId == request.auth.uid || isAdmin());
-      allow delete: if isAdmin();
-    }
-
-    match /pickups/{pickupId}/messages/{messageId} {
-      allow read, create: if isPickupParticipant(pickupId) || isAdmin();
-      allow update, delete: if false;
-    }
-
-    match /users/{uid} {
-      allow read:   if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == uid && request.resource.data.role in ['restaurant', 'ngo'];
-      allow update: if isSignedIn() && request.auth.uid == uid
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isVerified', 'verifiedAt', 'verifiedBy', 'promotedAt']);
-      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'isVerified', 'verifiedAt', 'verifiedBy', 'promotedAt']);
-      allow delete: if isAdmin();
-    }
-
-    match /notifications/{notificationId} {
-      allow create: if isSignedIn();
-      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
-    }
-
-    match /ratings/{ratingId} {
-      allow read:          if isSignedIn();
-      allow create:        if isSignedIn() && request.resource.data.fromUserId == request.auth.uid;
-      allow update, delete: if false;
-    }
-
-    match /impact/{uid} {
-      allow read:  if isSignedIn();
-      allow write: if isSignedIn();
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
+```sh
+npm ci
+npm ci --prefix scripts
+firebase emulators:exec --only firestore --project demo-foodbridge "node --test scripts/phase1.test.mjs"
 ```
+
+The tests connect only to loopback using a demo project. They exercise real service functions with simulated identities.
+
+### Existing Firebase projects
+
+Use a trusted workstation with Application Default Credentials. Keep privileged credentials outside this repository and the Vite environment. Back up Firestore, review all existing admin accounts and rehearse in staging. The migration reads users, listings and active pickups into memory.
+
+1. Pause application writes during cutover. Run `node scripts/admin.mjs migrate PROJECT_ID` without flags for a read-only report. Resolve any duplicate, missing or inconsistent active pickups before proceeding.
+2. Run `node scripts/admin.mjs migrate PROJECT_ID --apply` to backfill directory profiles, public listing copies and active pickup IDs. Writes are sequential and can be rerun after interruption. Historical impact totals are preserved.
+3. Deploy the rules with `firebase deploy --only firestore:rules --project PROJECT_ID` and release the matching frontend together. Older clients make separate writes that these rules reject. Verify anonymous links, profile creation and the pickup flow before reopening writes.
+
+### Administrator provisioning
+
+Use a dedicated account with verified email and an existing FoodBridge profile. Run `node scripts/admin.mjs promote PROJECT_ID UID EMAIL` to check the account. Confirm the project and identity, then repeat with `--apply`. Sign in again to refresh the role. Remove the obsolete invite code from build environments. Client accounts cannot assign roles, including administrators.
 
 ---
 
@@ -477,7 +429,6 @@ service cloud.firestore {
 | `listings` | `city` IN | `createdAt` DESC | Multi-city NGO browse |
 | `pickups` | `ngoId` ASC | `claimedAt` DESC | ClaimedPickups, PickupHistory |
 | `pickups` | `restaurantId` ASC | `claimedAt` DESC | DonationHistory |
-| `pickups` | `listingId` ASC | `status` ASC | `getPickupByListingId` |
 | `notifications` | `userId` ASC | `createdAt` DESC | NotificationBell |
 | `users` | `role` ASC | `createdAt` DESC | Admin NGO list |
 
@@ -494,11 +445,9 @@ service cloud.firestore {
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | Firebase Console → Project Settings → Your Apps | ✅ |
 | `VITE_FIREBASE_APP_ID` | Firebase Console → Project Settings → Your Apps | ✅ |
 | `VITE_GOOGLE_MAPS_API_KEY` | Google Cloud Console → APIs & Services → Credentials | Optional |
-| `VITE_ADMIN_INVITE_CODE` | Set to any secret string of your choice | Optional |
 
 > **Google Maps key restrictions:** Enable both **Maps Embed API** (map preview) and **Geocoding API** (distance sorting) on the same key. Restrict by HTTP referrer to your domains. If the key is absent, map preview falls back to a text card and geocoding is skipped — the app never crashes.
 
-> **Admin invite code:** Used by `/admin/setup` only. Vite env vars are visible in built JS — this is acceptable for demo/viva. For production, use a Firebase Admin SDK seed script instead.
 
 ---
 
@@ -536,11 +485,11 @@ Chat is pickup-scoped. A top-level `messages` collection would need compound que
 |---|---|---|
 | Client routing | `ProtectedRoute` component | Wrong-role users seeing the wrong dashboard UI |
 | Database | Firestore security rules | Wrong-role users reading or writing wrong data even via direct API calls |
-| Public listing | `allow get: if true` only on listings | Anonymous users can fetch one known listing but cannot query the full collection |
-| Address privacy | `PublicListing.jsx` hides `pickupAddress` for logged-out visitors | Exact pickup location not exposed to anonymous traffic |
-| Admin promotion | Invite code + Firestore rule restricts verification fields | Self-promotion to admin not possible; verification fields cannot be set by regular users |
+| Public listing | `allow get: if true` only on publicListings | Anonymous users can fetch one known listing but cannot query the full collection |
+| Address privacy | Anonymous documents omit addresses and coordinates | Exact pickup location not exposed to anonymous traffic |
+| Admin promotion | Trusted Admin SDK provisioner and immutable client roles | Self-promotion to admin not possible; verification fields cannot be set by regular users |
 | NGO coordinates | Never written to Firestore — client-side only in `BrowseListings` state | Restaurant cannot see NGO's live location |
-| Secrets | `VITE_*` env vars, `.gitignore` | Firebase config keys never committed to the repository |
+| Secrets | `VITE_*` env vars, `.gitignore` | Vite values are public. Never include server credentials |
 | Auth atomicity | Cleanup in `signupUser` | Orphaned Firebase Auth accounts when the Firestore write fails |
 
 ---

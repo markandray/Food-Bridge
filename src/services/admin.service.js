@@ -1,14 +1,13 @@
 // src/services/admin.service.js
 //
 // Firestore logic for the admin verification panel.
-// All reads and writes are scoped to the users collection.
-// No other collections are touched here.
+// Verification updates the private user and the directory entry together.
 
 import {
   collection,
   doc,
   getDocs,
-  updateDoc,
+  writeBatch,
   query,
   where,
   orderBy,
@@ -62,11 +61,14 @@ export const getAllNGOs = async () => {
 export const verifyNGO = async (ngoUid, adminUid) => {
   try {
     const ref = doc(db, COLLECTIONS.USERS, ngoUid);
-    await updateDoc(ref, {
+    const batch = writeBatch(db);
+    batch.update(ref, {
       isVerified: true,
       verifiedAt: serverTimestamp(),
       verifiedBy: adminUid,
     });
+    batch.update(doc(db, 'profiles', ngoUid), { isVerified: true });
+    await batch.commit();
   } catch (error) {
     console.error('verifyNGO failed:', error);
     throw error;
@@ -83,11 +85,14 @@ export const verifyNGO = async (ngoUid, adminUid) => {
 export const unverifyNGO = async (ngoUid) => {
   try {
     const ref = doc(db, COLLECTIONS.USERS, ngoUid);
-    await updateDoc(ref, {
+    const batch = writeBatch(db);
+    batch.update(ref, {
       isVerified: false,
       verifiedAt: null,
       verifiedBy: null,
     });
+    batch.update(doc(db, 'profiles', ngoUid), { isVerified: false });
+    await batch.commit();
   } catch (error) {
     console.error('unverifyNGO failed:', error);
     throw error;
@@ -110,45 +115,4 @@ export const getVerificationStats = (ngos) => {
   const pending  = total - verified;
   const verificationRate = total > 0 ? Math.round((verified / total) * 100) : 0;
   return { total, verified, pending, verificationRate };
-};
-
-// ---------------------------------------------------------------------------
-// promoteToAdmin
-//
-// Upgrades an existing user's role to 'admin' if the provided invite code
-// matches the VITE_ADMIN_INVITE_CODE environment variable.
-//
-// ⚠️  SECURITY NOTE:
-// VITE_ prefixed variables are bundled into the frontend JS and are visible
-// to anyone who inspects the browser's network tab or built assets.
-// This invite-code approach is acceptable for demo/viva/internal tooling only.
-// For real production, admin creation should use:
-//   - Firebase Admin SDK seed script (run locally with service account key)
-//   - A Firebase Cloud Function callable only from a verified server context
-//
-// @param {string} uid        - The currently logged-in user's UID
-// @param {string} inviteCode - Code entered by the user in AdminSetup.jsx
-// ---------------------------------------------------------------------------
-export const promoteToAdmin = async (uid, inviteCode) => {
-  const validCode = import.meta.env.VITE_ADMIN_INVITE_CODE;
-
-  if (!validCode) {
-    throw new Error('Admin invite code is not configured. Add VITE_ADMIN_INVITE_CODE to your .env file.');
-  }
-
-  if (inviteCode.trim() !== validCode.trim()) {
-    throw new Error('Invalid invite code. Please try again.');
-  }
-
-  try {
-    const ref = doc(db, COLLECTIONS.USERS, uid);
-    await updateDoc(ref, {
-      role:        'admin',
-      isVerified:  true,
-      promotedAt:  serverTimestamp(),
-    });
-  } catch (error) {
-    console.error('promoteToAdmin failed:', error);
-    throw error;
-  }
 };

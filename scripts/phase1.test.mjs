@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { connectFirestoreEmulator, doc, getDoc, getFirestore, setDoc, updateDoc,
+  serverTimestamp, writeBatch, setLogLevel, collection, getDocs } from 'firebase/firestore';
+
+const projectId = 'demo-foodbridge';
+const port = Number(globalThis.process.env.FIRESTORE_EMULATOR_HOST?.split(':').at(-1) || 8080);
+const run = crypto.randomUUID();
+const clients = new Map();
+setLogLevel('silent');
+
+// Load the actual Vite services with one isolated emulator connection per actor.
+globalThis.foodBridgeClients = clients;
+registerHooks({
+  resolve(specifier, context, next) {
+    const actor = context.parentURL && new URL(context.parentURL).searchParams.get('actor');
+    if (!actor || !specifier.startsWith('.')) return next(specifier, context);
+    if (specifier === './firebase') {
+      const code = `export const {db, auth} = globalThis.foodBridgeClients.get('${actor}')`;
+      return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(code) };
+    }
+    return next(specifier + '.js?actor=' + actor, context);
+  },
+});
+
+async function client(name, role) {
+  const uid = run + name;
+  const app = initializeApp({ projectId }, uid);
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, '127.0.0.1', port, role ? { mockUserToken: { sub: uid } } : {});
+  const actor = { app, db, uid, name, auth: { currentUser: role ? { uid } : null } };
+  clients.set(name, actor);
+  const listings = await import(`../src/services/listings.service.js?actor=${name}`);
+  const pickups = await import(`../src/services/pickups.service.js?actor=${name}`);
+  if (role) {
+    const batch = writeBatch(db);
+    const profile = { name, role, city: 'Delhi', photoURL: null, createdAt: serverTimestamp() };
+    batch.set(doc(db, 'users', uid), { ...profile, uid, email: name + '@example.org' });
+    batch.set(doc(db, 'profiles', uid), { ...profile, isVerified: false });
+    await batch.commit();
+  }
+  return Object.assign(actor, listings, pickups);
+}
+
+const denied = (promise) => assert.rejects(promise, { code: 'permission-denied' });
+test('Phase 1 permissions and pickup lifecycle', { timeout: 30000 }, async (t) => {
+  t.after(() => Promise.all([...clients.values()].map(({ app }) => deleteApp(app))));
+  const r = await client('Kitchen', 'restaurant');
+  const a = await client('First', 'ngo');
+  const b = await client('Second', 'ngo');
+  const guest = await client('Guest');
+  await denied(setDoc(doc(guest.db, 'users', 'fake'), { role: 'admin' }));
+  await denied(updateDoc(doc(a.db, 'profiles', a.uid), { isVerified: true }));
+  await denied(updateDoc(doc(a.db, 'users', a.uid), { role: 'admin' }));
+  await denied(updateDoc(doc(a.db, 'users', a.uid), { isVerified: true }));
+  await denied(getDoc(doc(b.db, 'users', a.uid)));
+  const future = new Date(Date.now() + 3600000);
+  const data = { restaurantId: r.uid, restaurantName: r.name, foodName: 'Rice', city: 'Delhi',
+    quantity: '2', unit: 'kg', pickupAddress: 'Private', expiryTime: future,
+    pickupWindowStart: new Date(), pickupWindowEnd: future };
+  await denied(r.createListing({ ...data, expiryTime: new Date(0) }));
+  const id = await r.createListing(data);
+  await denied(updateDoc(doc(r.db, 'publicListings', id), { pickupAddress: 'Private' }));
+  await denied(updateDoc(doc(r.db, 'listings', id), { restaurantId: a.uid }));
+  await r.updateListing(id, { quantity: '4', id });
+  await denied(getDoc(doc(guest.db, 'listings', id)));
+  await denied(getDocs(collection(guest.db, 'publicListings')));
+  assert.equal((await guest.getPublicListing(id)).pickupAddress, '');
+  await denied(updateDoc(doc(a.db, 'listings', id), { quantity: '99' }));
+  await denied(updateDoc(doc(a.db, 'listings', id), { status: 'claimed' }));
+  const results = await Promise.allSettled([a.claimListing(id, a), b.claimListing(id, b)]);
+  const wins = results.filter(x => x.status === 'fulfilled');
+  if (!wins.length) throw results[0].reason;
+  assert.equal(wins.length, 1);
+  const [winner, other] = results[0].status === 'fulfilled' ? [a,b] : [b,a];
+  const first = wins[0].value;
+  await denied(getDoc(doc(other.db, 'pickups', first)));
+  await denied(updateDoc(doc(winner.db, 'pickups', first), { status: 'cancelled', cancelledAt: serverTimestamp() }));
+  await winner.cancelPickup(first, id);
+  const second = await other.claimListing(id, other);
+  await assert.rejects(winner.cancelPickup(first, id));
+  await r.completePickup(second, id);
+  await assert.rejects(other.completePickupByNgo(second, id));
+  assert.equal((await guest.getPublicListing(id)).status, 'completed');
+  const another = await r.createListing(data);
+  const third = await other.claimListing(another, other);
+  await other.completePickupByNgo(third, another);
+  const stats = (await getDoc(doc(r.db, 'impact', r.uid))).data();
+  assert.equal(stats.totalDonationsKg, 6);
+  assert.equal(stats.completedCount, 2);
+  assert.equal(stats.totalListings, 2);
+  assert.equal((await getDoc(doc(other.db, 'impact', other.uid))).data().mealsServed, 15);
+  await denied(updateDoc(doc(other.db, 'impact', r.uid), { completedCount: 99 }));
+});
+
+test('admin verification keeps the directory in sync and cannot grant roles', async (t) => {
+  globalThis.process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:' + port;
+  const { initializeApp: init, deleteApp: remove } = await import('firebase-admin/app');
+  const { getFirestore: firestore } = await import('firebase-admin/firestore');
+  const seed = init({ projectId }, 'emulator-only');
+  const store = firestore(seed);
+  t.after(() => remove(seed));
+  const admin = await client('Operator', 'ngo');
+  const ngo = await client('Charity', 'ngo');
+  t.after(() => Promise.all([admin, ngo].map(actor => deleteApp(actor.app))));
+  await store.doc('users/' + admin.uid).set({ uid: admin.uid, role: 'admin' });
+  const { verifyNGO, unverifyNGO } = await import('../src/services/admin.service.js?actor=Operator');
+  await verifyNGO(ngo.uid, admin.uid);
+  assert.equal((await getDoc(doc(ngo.db, 'profiles', ngo.uid))).data().isVerified, true);
+  await denied(updateDoc(doc(admin.db, 'users', ngo.uid), { role: 'admin' }));
+  await unverifyNGO(ngo.uid);
+  assert.equal((await getDoc(doc(ngo.db, 'profiles', ngo.uid))).data().isVerified, false);
+});

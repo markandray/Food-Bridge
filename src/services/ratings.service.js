@@ -1,7 +1,7 @@
 import {
   collection,
   doc,
-  addDoc,
+  setDoc,
   query,
   where,
   getDocs,
@@ -10,18 +10,10 @@ import {
 import { db } from './firebase';
 import { COLLECTIONS } from '../utils/constants';
 
-/**
- * Submits a rating from one user to another for a specific pickup.
- *
- * Why getDocs check before addDoc?
- * We call hasRatedPickup before showing the "Rate" button, but a determined
- * user could submit twice in a race condition. The check here is the
- * authoritative guard — UI checks are just for UX convenience.
- */
 export const submitRating = async (ratingData) => {
   try {
-    const ref = collection(db, COLLECTIONS.RATINGS);
-    await addDoc(ref, {
+    const id = `${ratingData.pickupId}_${ratingData.fromUserId}`;
+    await setDoc(doc(db, COLLECTIONS.RATINGS, id), {
       ...ratingData,
       createdAt: serverTimestamp(),
     });

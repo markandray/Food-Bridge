@@ -105,7 +105,7 @@ const PublicListing = () => {
 
     // Reset title on unmount
     return () => { document.title = 'FoodBridge'; };
-  }, [listingId]);
+  }, [listingId, currentUser]);
 
   // ── Loading ───────────────────────────────────────────────────────────────
   if (loading) {

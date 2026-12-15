@@ -26,13 +26,14 @@ const Profile = () => {
       setLoading(true);
       try {
         const [userSnap, impactSnap, ratingsData] = await Promise.all([
-          getDoc(doc(db, COLLECTIONS.USERS, id)),
+          getDoc(doc(db, 'profiles', id)),
           getDoc(doc(db, COLLECTIONS.IMPACT, id)),
           getRatingsForUser(id),
         ]);
         if (!userSnap.exists()) { setNotFound(true); return; }
         setProfile(userSnap.data());
-        setImpact(impactSnap.exists() ? impactSnap.data() : { totalListings: 0, totalDonationsKg: 0, totalPickups: 0, mealsServed: 0, completedCount: 0 });
+        setImpact({ totalListings: 0, totalDonationsKg: 0, totalPickups: 0,
+          mealsServed: 0, completedCount: 0, ...impactSnap.data() });
         setRatings(ratingsData);
       } catch (err) {
         console.error('Profile fetch error:', err);

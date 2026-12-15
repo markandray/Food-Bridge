@@ -84,26 +84,3 @@ export const sendMessage = async (
     );
   }
 };
-// ---------------------------------------------------------------------------
-// createSystemMessage
-//
-// Writes an automated system message (pickup claimed / completed / cancelled).
-// Called from pickups.service.js — fire-and-forget, same pattern as
-// createNotification. senderId and senderRole are null for system messages.
-// ---------------------------------------------------------------------------
-export const createSystemMessage = async (pickupId, text) => {
-  try {
-    await addDoc(messagesRef(pickupId), {
-      senderId:   null,
-      senderName: 'System',
-      senderRole: null,
-      text,
-      createdAt:  serverTimestamp(),
-      isSystem:   true,
-    });
-  } catch (error) {
-    // Fire-and-forget — log but never throw so the parent operation
-    // (claim/complete/cancel) is never blocked by a chat write failure.
-    console.error('Failed to create system message:', error);
-  }
-};

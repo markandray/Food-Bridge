@@ -1,58 +1,55 @@
 import {
   collection,
   doc,
-  addDoc,
-  updateDoc,
+  runTransaction,
+  increment,
   query,
   where,
   orderBy,
   onSnapshot,
   serverTimestamp,
-  getDocs,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { COLLECTIONS, PICKUP_STATUS, LISTING_STATUS } from '../utils/constants';
+import { COLLECTIONS, KG_TO_MEALS_RATIO } from '../utils/constants';
 import { createNotification, NOTIFICATION_TYPES } from './notifications.service';
-import { createSystemMessage } from './chat.service';
+import { publicListing, publicRef } from './listings.service';
 
-export const createPickup = async (listing, ngoUser) => {
-  try {
-    const pickupsRef = collection(db, COLLECTIONS.PICKUPS);
-    const docRef = await addDoc(pickupsRef, {
-      listingId:      listing.id,
-      restaurantId:   listing.restaurantId,
-      restaurantName: listing.restaurantName,
-      ngoId:          ngoUser.uid,
-      ngoName:        ngoUser.name,
-      foodName:       listing.foodName,
-      quantity:       listing.quantity,
-      unit:           listing.unit,
-      city:           listing.city,
-      tags:           Array.isArray(listing.tags) ? listing.tags : [],
+function systemMessage(tx, ref, status, text) {
+  tx.set(doc(ref, COLLECTIONS.MESSAGES, status), {
+    senderId: null, senderRole: null, senderName: 'System', isSystem: true,
+    text, createdAt: serverTimestamp(),
+  });
+}
 
-      pickupAddress:     listing.pickupAddress || '',
-      pickupWindowStart: listing.pickupWindowStart || null,
-      pickupWindowEnd:   listing.pickupWindowEnd || null,
-
-      claimedAt:   serverTimestamp(),
-      completedAt: null,
-      status:      PICKUP_STATUS.CLAIMED,
+export async function claimListing(listingId, ngo) {
+  const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
+  const ref = doc(collection(db, COLLECTIONS.PICKUPS));
+  const listing = await runTransaction(db, async (tx) => {
+    const data = (await tx.get(listingRef)).data();
+    if (data?.status !== 'available' || !(data.expiryTime?.toMillis() > Date.now())) {
+      throw new Error('This listing is no longer available.');
+    }
+    tx.set(ref, {
+      pickupId: ref.id, listingId, restaurantId: data.restaurantId,
+      restaurantName: data.restaurantName, ngoId: ngo.uid, ngoName: ngo.name,
+      foodName: data.foodName, quantity: data.quantity, unit: data.unit, city: data.city,
+      tags: data.tags ?? [], pickupAddress: data.pickupAddress ?? '',
+      pickupWindowStart: data.pickupWindowStart ?? null,
+      pickupWindowEnd: data.pickupWindowEnd ?? null,
+      claimedAt: serverTimestamp(), completedAt: null, status: 'claimed',
     });
-
-    await updateDoc(docRef, { pickupId: docRef.id });
-
-    // System message — written after pickupId is known so we can
-    // address the correct subcollection. Fire-and-forget.
-    createSystemMessage(
-      docRef.id,
-      `Pickup claimed by ${ngoUser.name}.`
-    );
-
-    return docRef.id;
-  } catch (error) {
-    throw error;
-  }
-};
+    tx.update(listingRef, {
+      status: 'claimed', activePickupId: ref.id, claimedBy: ngo.uid,
+      claimedByName: ngo.name, claimedAt: serverTimestamp(),
+    });
+    tx.set(publicRef(listingId), { ...publicListing(data), status: 'claimed' });
+    systemMessage(tx, ref, 'claimed', 'Pickup claimed.');
+    return data;
+  });
+  await createNotification(listing.restaurantId, NOTIFICATION_TYPES.LISTING_CLAIMED,
+    `${ngo.name} claimed your listing for "${listing.foodName}".`, listingId, ref.id);
+  return ref.id;
+}
 
 export const subscribeToNgoPickups = (ngoId, callback, onError) => {
   const pickupsRef = collection(db, COLLECTIONS.PICKUPS);
@@ -102,116 +99,49 @@ export const subscribeToRestaurantPickups = (restaurantId, callback, onError) =>
   );
 };
 
-export const cancelPickup = async (pickupId, listingId) => {
-  try {
-    const pickupRef = doc(db, COLLECTIONS.PICKUPS, pickupId);
-    await updateDoc(pickupRef, {
-      status:      PICKUP_STATUS.CANCELLED,
-      cancelledAt: serverTimestamp(),
-    });
+function recordImpact(tx, pickup, pickupId) {
+  const kg = pickup.unit === 'kg' ? Number(pickup.quantity) : 0;
+  const counters = { completedCount: increment(1), lastPickupId: pickupId };
+  tx.set(doc(db, COLLECTIONS.IMPACT, pickup.restaurantId), {
+    ...counters, totalDonationsKg: increment(kg),
+  }, { merge: true });
+  tx.set(doc(db, COLLECTIONS.IMPACT, pickup.ngoId), {
+    ...counters, totalPickups: increment(1), mealsServed: increment(Math.floor(kg * KG_TO_MEALS_RATIO)),
+  }, { merge: true });
+}
 
-    const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
-    await updateDoc(listingRef, {
-      status:        LISTING_STATUS.AVAILABLE,
-      claimedBy:     null,
-      claimedByName: null,
-      claimedAt:     null,
-    });
-
-    // Fire-and-forget — cancel is complete regardless of chat write outcome.
-    createSystemMessage(pickupId, 'Pickup cancelled.');
-  } catch (error) {
-    throw error;
-  }
-};
-
-export const completePickup = async (pickupId, listingId, pickupData) => {
-  try {
-    const pickupRef = doc(db, COLLECTIONS.PICKUPS, pickupId);
-    await updateDoc(pickupRef, {
-      status:      PICKUP_STATUS.COMPLETED,
-      completedAt: serverTimestamp(),
-      completedBy: 'restaurant',
-    });
-
-    const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
-    await updateDoc(listingRef, {
-      status:      LISTING_STATUS.COMPLETED,
-      completedAt: serverTimestamp(),
-    });
-
-    if (pickupData) {
-      createNotification(
-        pickupData.ngoId,
-        NOTIFICATION_TYPES.PICKUP_COMPLETE,
-        `${pickupData.restaurantName} confirmed your pickup of "${pickupData.foodName}" is complete.`,
-        listingId,
-        pickupId
-      );
-      createNotification(
-        pickupData.restaurantId,
-        NOTIFICATION_TYPES.PICKUP_COMPLETE,
-        `Pickup of "${pickupData.foodName}" by ${pickupData.ngoName} has been marked complete.`,
-        listingId,
-        pickupId
-      );
-      createSystemMessage(pickupId, 'Pickup marked as completed.');
+async function finishPickup(pickupId, listingId, completedBy) {
+  const ref = doc(db, COLLECTIONS.PICKUPS, pickupId);
+  const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
+  const pickup = await runTransaction(db, async (tx) => {
+    const p = (await tx.get(ref)).data();
+    const listing = (await tx.get(listingRef)).data();
+    if (p?.status !== 'claimed' || listing?.status !== 'claimed' ||
+        p.listingId !== listingId || listing.activePickupId !== pickupId ||
+        listing.claimedBy !== p.ngoId || listing.restaurantId !== p.restaurantId) {
+      throw new Error('This pickup is no longer active.');
     }
-  } catch (error) {
-    throw error;
+    const status = completedBy ? 'completed' : 'available';
+    tx.update(ref, completedBy
+      ? { status, completedAt: serverTimestamp(), completedBy }
+      : { status: 'cancelled', cancelledAt: serverTimestamp() });
+    tx.update(listingRef, completedBy
+      ? { status, completedAt: serverTimestamp(), activePickupId: null }
+      : { status, claimedBy: null, claimedByName: null, claimedAt: null, activePickupId: null });
+    tx.set(publicRef(listingId), { ...publicListing(listing), status });
+    if (completedBy) recordImpact(tx, p, pickupId);
+    systemMessage(tx, ref, completedBy ? 'completed' : 'cancelled',
+      completedBy ? 'Pickup marked as completed.' : 'Pickup cancelled.');
+    return p;
+  });
+  if (completedBy) {
+    await Promise.all([pickup.restaurantId, pickup.ngoId].map((uid) =>
+      createNotification(uid, NOTIFICATION_TYPES.PICKUP_COMPLETE,
+        `Pickup of "${pickup.foodName}" from ${pickup.restaurantName} by ${pickup.ngoName} is complete.`,
+        listingId, pickupId)));
   }
-};
+}
 
-export const getPickupByListingId = async (listingId) => {
-  try {
-    const pickupsRef = collection(db, COLLECTIONS.PICKUPS);
-    const q = query(
-      pickupsRef,
-      where('listingId', '==', listingId),
-      where('status', '==', PICKUP_STATUS.CLAIMED)
-    );
-    const snapshot = await getDocs(q);
-    if (snapshot.empty) return null;
-    const docSnap = snapshot.docs[0];
-    return { id: docSnap.id, ...docSnap.data() };
-  } catch (error) {
-    throw error;
-  }
-};
-
-export const completePickupByNgo = async (pickupId, listingId, pickupData) => {
-  try {
-    const pickupRef = doc(db, COLLECTIONS.PICKUPS, pickupId);
-    await updateDoc(pickupRef, {
-      status:      PICKUP_STATUS.COMPLETED,
-      completedAt: serverTimestamp(),
-      completedBy: 'ngo',
-    });
-
-    const listingRef = doc(db, COLLECTIONS.LISTINGS, listingId);
-    await updateDoc(listingRef, {
-      status:      LISTING_STATUS.COMPLETED,
-      completedAt: serverTimestamp(),
-    });
-
-    if (pickupData) {
-      createNotification(
-        pickupData.restaurantId,
-        NOTIFICATION_TYPES.PICKUP_COMPLETE,
-        `${pickupData.ngoName} confirmed they collected "${pickupData.foodName}".`,
-        listingId,
-        pickupId
-      );
-      createNotification(
-        pickupData.ngoId,
-        NOTIFICATION_TYPES.PICKUP_COMPLETE,
-        `Your pickup of "${pickupData.foodName}" from ${pickupData.restaurantName} is complete.`,
-        listingId,
-        pickupId
-      );
-      createSystemMessage(pickupId, 'Pickup marked as completed.');
-    }
-  } catch (error) {
-    throw error;
-  }
-};
+export const cancelPickup = (id, listingId) => finishPickup(id, listingId, null);
+export const completePickup = (id, listingId) => finishPickup(id, listingId, 'restaurant');
+export const completePickupByNgo = (id, listingId) => finishPickup(id, listingId, 'ngo');

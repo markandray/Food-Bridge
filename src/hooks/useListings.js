@@ -5,12 +5,9 @@ import {
   createListing as createListingService,
   updateListing as updateListingService,
   deleteListing as deleteListingService,
-  claimListing as claimListingService,
-  completeListing as completeListingService,
   expireListing as expireListingService,
 } from '../services/listings.service';
-import { createPickup, getPickupByListingId } from '../services/pickups.service';
-import { incrementListingCount, recordCompletedDonation } from '../services/impact.service';
+import { claimListing as claimListingService } from '../services/pickups.service';
 import { LISTING_STATUS } from '../utils/constants';
 import { isExpired } from '../utils/dateHelpers';
 
@@ -125,48 +122,18 @@ const useListings = (filters = {}, mode = 'browse') => {
     return result;
   }, [state.listings, filters.searchTerm, filters.city, filters.cities, filters.unit, filters.selectedTags, mode]);
 
-  const createListing = useCallback(async (listingData, restaurantUser) => {
-    try {
-      const listingId = await createListingService({
-        ...listingData,
-        restaurantId:   restaurantUser.uid,
-        restaurantName: restaurantUser.name,
-      });
-      await incrementListingCount(restaurantUser.uid);
-      return listingId;
-    } catch (error) { throw error; }
-  }, []);
+  const createListing = useCallback((listingData, restaurantUser) =>
+    createListingService({
+      ...listingData,
+      restaurantId: restaurantUser.uid,
+      restaurantName: restaurantUser.name,
+    }), []);
 
-  const updateListing = useCallback(async (listingId, updates) => {
-    try { await updateListingService(listingId, updates); }
-    catch (error) { throw error; }
-  }, []);
-
-  const deleteListing = useCallback(async (listingId) => {
-    try { await deleteListingService(listingId); }
-    catch (error) { throw error; }
-  }, []);
+  const updateListing = updateListingService;
+  const deleteListing = deleteListingService;
 
   const claimListing = useCallback(async (listing, ngoUser) => {
-    try {
-      await claimListingService(listing.id, ngoUser);
-      await createPickup(listing, ngoUser);
-    } catch (error) { throw error; }
-  }, []);
-
-  const completeListing = useCallback(async (listingId) => {
-    try {
-      const pickup = await getPickupByListingId(listingId);
-      await completeListingService(listingId);
-      if (pickup) {
-        await recordCompletedDonation({
-          restaurantId: pickup.restaurantId,
-          ngoId:        pickup.ngoId,
-          quantity:     pickup.quantity,
-          unit:         pickup.unit,
-        });
-      }
-    } catch (error) { throw error; }
+    return claimListingService(listing.id, ngoUser);
   }, []);
 
   return {
@@ -178,7 +145,6 @@ const useListings = (filters = {}, mode = 'browse') => {
     updateListing,
     deleteListing,
     claimListing,
-    completeListing,
   };
 };
 

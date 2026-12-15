@@ -6,25 +6,29 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, writeBatch, getDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { COLLECTIONS } from '../utils/constants';
+
+async function saveProfile(ref, data) {
+  const { name, photoURL, city, role, createdAt } = data;
+  const batch = writeBatch(db);
+  batch.set(ref, data);
+  batch.set(doc(db, 'profiles', ref.id), { name, photoURL, city, role, createdAt, isVerified: false });
+  await batch.commit();
+}
 
 export const loginWithGoogle = async () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  try {
-    const result       = await signInWithPopup(auth, provider);
-    const firebaseUser = result.user;
-    const userDocRef   = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
-    const userSnap     = await getDoc(userDocRef);
-    if (!userSnap.exists()) {
-      return { isNewUser: true, firebaseUser, userData: null };
-    }
-    return { isNewUser: false, firebaseUser, userData: userSnap.data() };
-  } catch (error) {
-    throw error;
+  const result       = await signInWithPopup(auth, provider);
+  const firebaseUser = result.user;
+  const userDocRef   = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
+  const userSnap     = await getDoc(userDocRef);
+  if (!userSnap.exists()) {
+    return { isNewUser: true, firebaseUser, userData: null };
   }
+  return { isNewUser: false, firebaseUser, userData: userSnap.data() };
 };
 
 export const createGoogleUserProfile = async ({
@@ -36,24 +40,20 @@ export const createGoogleUserProfile = async ({
   const primaryCity  = role === 'ngo' ? (cities?.[0] ?? city) : city;
   const citiesArray  = role === 'ngo' ? (cities ?? [city])    : [city];
 
-  try {
-    const userDocRef = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
-    await setDoc(userDocRef, {
-      uid:      firebaseUser.uid,
-      name:     name.trim(),
-      email:    firebaseUser.email.toLowerCase().trim(),
-      role,
-      city:     primaryCity,   // backward-compatible primary city
-      cities:   citiesArray,   // NEW — array for multi-city queries
-      phone:    phone.trim(),
-      photoURL: firebaseUser.photoURL || null,
-      createdAt: serverTimestamp(),
-    });
-    await updateProfile(firebaseUser, { displayName: name });
-    return userDocRef;
-  } catch (error) {
-    throw error;
-  }
+  const userDocRef = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
+  await saveProfile(userDocRef, {
+    uid:      firebaseUser.uid,
+    name:     name.trim(),
+    email:    firebaseUser.email.toLowerCase().trim(),
+    role,
+    city:     primaryCity,   // backward-compatible primary city
+    cities:   citiesArray,   // NEW — array for multi-city queries
+    phone:    phone.trim(),
+    photoURL: firebaseUser.photoURL || null,
+    createdAt: serverTimestamp(),
+  });
+  await updateProfile(firebaseUser, { displayName: name });
+  return userDocRef;
 };
 
 export const signupUser = async ({
@@ -70,7 +70,7 @@ export const signupUser = async ({
     await updateProfile(firebaseUser, { displayName: name });
 
     const userDocRef = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
-    await setDoc(userDocRef, {
+    await saveProfile(userDocRef, {
       uid:      firebaseUser.uid,
       name:     name.trim(),
       email:    email.toLowerCase().trim(),
@@ -93,28 +93,19 @@ export const signupUser = async ({
 };
 
 export const loginUser = async ({ email, password }) => {
-  try {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    return userCredential.user;
-  } catch (error) {
-    throw error;
-  }
+  const userCredential = await signInWithEmailAndPassword(auth, email, password);
+  return userCredential.user;
 };
 
 export const logoutUser = async () => {
-  try { await signOut(auth); }
-  catch (error) { throw error; }
+  await signOut(auth);
 };
 
 export const getUserProfile = async (uid) => {
-  try {
-    const userDocRef = doc(db, COLLECTIONS.USERS, uid);
-    const userSnap   = await getDoc(userDocRef);
-    if (!userSnap.exists()) return null;
-    return userSnap.data();
-  } catch (error) {
-    throw error;
-  }
+  const userDocRef = doc(db, COLLECTIONS.USERS, uid);
+  const userSnap   = await getDoc(userDocRef);
+  if (!userSnap.exists()) return null;
+  return userSnap.data();
 };
 
 export const getFriendlyAuthError = (error) => {

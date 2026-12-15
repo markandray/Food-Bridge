@@ -32,13 +32,13 @@ const ManageListings = () => {
   const [completeModal, setCompleteModal] = useState({ open: false, listingId: null });
   const [editModal, setEditModal]         = useState({ open: false, listing: null });
 
-  const { listings, loading, error, deleteListing, completeListing, updateListing } =
+  const { listings, loading, error, deleteListing, updateListing } =
     useListings({ restaurantId: userProfile?.uid }, 'manage');
 
   // Chat needs the pickup document (which holds pickupId) for claimed listings.
   // We already subscribe to restaurant pickups here so no extra Firestore
   // reads are needed — activePickups is a derived slice from the same listener.
-  const { activePickups } = usePickups(userProfile?.uid, ROLES.RESTAURANT);
+  const { activePickups, completePickup } = usePickups(userProfile?.uid, ROLES.RESTAURANT);
 
   const [chatModal, setChatModal] = useState({ open: false, pickupId: null, label: '' });
 
@@ -112,7 +112,9 @@ const ManageListings = () => {
     setCompleteModal({ open: false, listingId: null });
     setActionLoading(listingId);
     try {
-      await completeListing(listingId);
+      const pickup = activePickups.find((item) => item.listingId === listingId);
+      if (!pickup) throw new Error('No active pickup found. Refresh and try again.');
+      await completePickup(pickup);
       showSuccess('Pickup marked as complete! Your impact stats have been updated.');
     } catch (err) {
       showError(err.message || 'Failed to mark as complete.');

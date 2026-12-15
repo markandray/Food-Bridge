@@ -1,0 +1,197 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function user(id) { return /databases/$(database)/documents/users/$(id); }
+    function listing(id) { return /databases/$(database)/documents/listings/$(id); }
+    function pickup(id) { return /databases/$(database)/documents/pickups/$(id); }
+    function role(r) { return signed() && get(user(uid())).data.role == r; }
+    function changed(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+    function participant(p) { return signed() && uid() in [p.restaurantId, p.ngoId]; }
+
+    match /users/{id} {
+      allow get: if signed() && (uid() == id || role('admin'));
+      allow list: if role('admin') && resource.data.role == 'ngo';
+      allow create: if signed() && uid() == id && request.resource.data.uid == id
+        && request.resource.data.role in ['ngo','restaurant']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly(['uid','role','email','phone','name','city','cities','photoURL','createdAt']);
+      allow update: if role('admin') && resource.data.role == 'ngo'
+        && changed(['isVerified','verifiedAt','verifiedBy'])
+        && (request.resource.data.isVerified == true
+          ? request.resource.data.verifiedBy == uid() && request.resource.data.verifiedAt == request.time
+          : request.resource.data.isVerified == false && request.resource.data.verifiedBy == null
+            && request.resource.data.verifiedAt == null);
+    }
+    match /profiles/{id} {
+      function validProfile(d) {
+        let u = getAfter(user(id)).data;
+        return d == {'name': u.name, 'role': u.role, 'city': u.city, 'photoURL': u.photoURL,
+          'createdAt': u.createdAt, 'isVerified': u.get('isVerified',false)};
+      }
+      allow get: if signed();
+      allow create, update: if signed() && (uid() == id || role('admin')) && validProfile(request.resource.data);
+    }
+    match /publicListings/{id} {
+      function matches(d) {
+        let l = getAfter(listing(id)).data;
+        return d.keys().hasOnly(['foodName','restaurantName','quantity','unit','description','city',
+          'status','photoURL','tags','expiryTime','pickupWindowStart','pickupWindowEnd'])
+          && d.keys().hasAll(['foodName','status','expiryTime'])
+          && l.keys().toSet().intersection(['restaurantName','quantity','unit','description','city',
+            'photoURL','tags','pickupWindowStart','pickupWindowEnd'].toSet()).difference(d.keys().toSet()).size() == 0
+          && d.diff(l).unchangedKeys().hasAll(d.keys());
+      }
+      allow get: if true;
+      allow create, update: if signed() && matches(request.resource.data)
+        && (uid() == getAfter(listing(id)).data.restaurantId
+          || get(listing(id)).data.status != getAfter(listing(id)).data.status);
+      allow delete: if signed() && !existsAfter(listing(id));
+    }
+    match /listings/{id} {
+      function claim(d) {
+        let ref = pickup(d.activePickupId);
+        let p = getAfter(ref).data;
+        return role('ngo') && resource.data.expiryTime > request.time
+          && d.status == 'claimed' && d.claimedBy == uid() && d.claimedAt == request.time
+          && d.claimedByName == get(user(uid())).data.name
+          && changed(['status','claimedBy','claimedAt','claimedByName','activePickupId'])
+          && !exists(ref) && p.listingId == id && p.ngoId == uid();
+      }
+      function finish(d) {
+        let ref = pickup(resource.data.activePickupId);
+        let p = get(ref).data;
+        return participant(p) && p.listingId == id && p.status == 'claimed'
+          && d.activePickupId == null && (
+            (d.status == 'completed' && getAfter(ref).data.status == 'completed'
+              && changed(['status','activePickupId','completedAt']) && d.completedAt == request.time)
+            || (d.status == 'available' && getAfter(ref).data.status == 'cancelled'
+              && changed(['status','activePickupId','claimedAt','claimedBy','claimedByName'])
+              && d.claimedAt == null && d.claimedBy == null && d.claimedByName == null));
+      }
+      function valid(d) {
+        return d.expiryTime > request.time && d.expiryTime is timestamp
+          && d.unit in ['kg','boxes','packets'] && float(d.quantity) >= 0.1 && float(d.quantity) <= 10000;
+      }
+      allow read: if signed();
+      allow create: if role('restaurant') && request.resource.data.restaurantId == uid()
+        && request.resource.data.restaurantName == get(user(uid())).data.name
+        && request.resource.data.listingId == id && request.resource.data.status == 'available'
+        && request.resource.data.createdAt == request.time && valid(request.resource.data)
+        && request.resource.data.claimedBy == null && request.resource.data.claimedByName == null
+        && !request.resource.data.keys().hasAny(['id','activePickupId','claimedAt','completedAt']);
+      allow update: if signed() && (
+        (resource.data.status == 'available' && (
+          (request.resource.data.status == 'expired' && resource.data.expiryTime <= request.time && changed(['status']))
+          || (resource.data.restaurantId == uid() && role('restaurant') && valid(request.resource.data)
+            && changed(['foodName','quantity','unit','description','tags','city','photoURL','pickupAddress',
+              'expiryTime','location','pickupWindowStart','pickupWindowEnd','updatedAt']))
+          || (request.resource.data.status == 'claimed' && claim(request.resource.data))))
+        || (resource.data.status == 'claimed' && finish(request.resource.data)));
+      allow delete: if role('restaurant') && uid() == resource.data.restaurantId
+        && resource.data.status in ['available','expired'];
+    }
+    match /pickups/{id} {
+      function fresh(p) {
+        let ref = listing(p.listingId);
+        let l = get(ref).data;
+        return role('ngo') && p.ngoId == uid() && p.ngoName == get(user(uid())).data.name
+          && p.pickupId == id && p.status == 'claimed' && p.claimedAt == request.time && p.completedAt == null
+          && p.keys().hasOnly(['pickupId','listingId','restaurantId','restaurantName','ngoId','ngoName',
+            'foodName','quantity','unit','city','tags','pickupAddress','pickupWindowStart','pickupWindowEnd',
+            'claimedAt','completedAt','status'])
+          && l.status == 'available' && getAfter(ref).data.status == 'claimed'
+          && getAfter(ref).data.activePickupId == id
+          && p.diff(l).unchangedKeys().hasAll(['restaurantId','restaurantName','foodName','quantity','unit','city'])
+          && p.tags == l.get('tags',[]) && p.pickupAddress == l.get('pickupAddress','')
+          && p.pickupWindowStart == l.get('pickupWindowStart',null) && p.pickupWindowEnd == l.get('pickupWindowEnd',null);
+      }
+      function close(p,d) {
+        let ref = listing(p.listingId);
+        let l = get(ref).data;
+        return p.status == 'claimed' && l.status == 'claimed' && l.activePickupId == id
+          && l.claimedBy == p.ngoId && l.restaurantId == p.restaurantId
+          && ((d.status == 'cancelled' && uid() == p.ngoId && changed(['status','cancelledAt'])
+              && d.cancelledAt == request.time && getAfter(ref).data.status == 'available')
+            || (d.status == 'completed' && changed(['status','completedAt','completedBy'])
+              && d.completedAt == request.time && d.completedBy == (uid() == p.ngoId ? 'ngo' : 'restaurant')
+              && getAfter(ref).data.status == 'completed'));
+      }
+      allow read: if participant(resource.data);
+      allow create: if signed() && fresh(request.resource.data);
+      allow update: if participant(resource.data) && close(resource.data,request.resource.data);
+      match /messages/{mid} {
+        function message(m) {
+          let p = getAfter(pickup(id)).data;
+          return participant(p) && m.createdAt == request.time && m.text is string && m.text.size() > 0
+            && (m.isSystem == false
+              ? m.senderId == uid() && m.senderRole == (uid() == p.ngoId ? 'ngo' : 'restaurant')
+                && m.senderName == get(user(uid())).data.name && p.status == 'claimed'
+              : m.isSystem == true && m.senderId == null && m.senderName == 'System'
+                && mid == p.status && m.text == {'claimed':'Pickup claimed.', 'cancelled':'Pickup cancelled.',
+                  'completed':'Pickup marked as completed.'}[mid]);
+        }
+        allow read: if participant(get(pickup(id)).data);
+        allow create: if signed() && message(request.resource.data);
+      }
+    }
+
+    match /impact/{id} {
+      function listingCount(old,d) {
+        let ref = listing(d.lastListingId);
+        return uid() == id && !exists(ref) && getAfter(ref).data.restaurantId == id
+          && d.diff(old).affectedKeys().hasOnly(['totalListings','lastListingId'])
+          && d.totalListings == old.get('totalListings',0) + 1;
+      }
+      function completion(old,d) {
+        let ref = pickup(d.lastPickupId);
+        let p = get(ref).data;
+        let kg = p.unit == 'kg' ? float(p.quantity) : 0;
+        return participant(p) && p.status == 'claimed' && getAfter(ref).data.status == 'completed'
+          && d.completedCount == old.get('completedCount',0) + 1
+          && (id == p.restaurantId
+            ? d.diff(old).affectedKeys().hasOnly(['lastPickupId','completedCount','totalDonationsKg'])
+              && d.totalDonationsKg == old.get('totalDonationsKg',0) + kg
+            : id == p.ngoId && d.diff(old).affectedKeys().hasOnly(['lastPickupId','completedCount','totalPickups','mealsServed'])
+              && d.totalPickups == old.get('totalPickups',0) + 1
+              && d.mealsServed == old.get('mealsServed',0) + math.floor(kg * 2.5));
+      }
+      function validImpact(old,d) {
+        return d.diff(old).affectedKeys().hasAny(['lastListingId']) ? listingCount(old,d) : completion(old,d);
+      }
+      allow get: if signed();
+      allow create: if signed() && validImpact({},request.resource.data);
+      allow update: if signed() && validImpact(resource.data,request.resource.data);
+    }
+    match /ratings/{id} {
+      function rating(d) {
+        let p = get(pickup(d.pickupId)).data;
+        return participant(p) && p.status == 'completed' && d.fromUserId == uid()
+          && id == d.pickupId + '_' + uid() && d.toUserId == (uid() == p.ngoId ? p.restaurantId : p.ngoId)
+          && d.fromRole == (uid() == p.ngoId ? 'ngo' : 'restaurant')
+          && d.toRole == (uid() == p.ngoId ? 'restaurant' : 'ngo')
+          && d.stars is int && d.stars >= 1 && d.stars <= 5 && d.createdAt == request.time;
+      }
+      allow read: if signed();
+      allow create: if signed() && rating(request.resource.data);
+    }
+    match /notifications/{id} {
+      function validAlert(d) {
+        let p = get(pickup(d.pickupId)).data;
+        return participant(p) && d.userId in [p.restaurantId,p.ngoId] && d.listingId == p.listingId
+          && d.createdAt == request.time && d.isRead == false && d.message is string
+          && ((d.type == 'new_message' && d.userId != uid() && p.status == 'claimed'
+                && id == 'chat_' + d.pickupId + '_' + d.userId)
+            || (d.type == 'listing_claimed' && uid() == p.ngoId && d.userId == p.restaurantId && p.status == 'claimed')
+            || (d.type == 'pickup_complete' && p.status == 'completed'));
+      }
+      allow read, delete: if signed() && resource.data.userId == uid();
+      allow create: if signed() && validAlert(request.resource.data);
+      allow update: if signed() && ((resource.data.userId == uid() && changed(['isRead']) && request.resource.data.isRead == true)
+        || (resource.data.type == 'new_message' && changed(['message','isRead','createdAt']) && validAlert(request.resource.data)));
+    }
+  }
+}
