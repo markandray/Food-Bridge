@@ -1,5 +1,7 @@
 # FoodBridge
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 FoodBridge helps restaurants share surplus food with local NGOs. Restaurants post what’s available and when to collect it. NGOs find a suitable donation, claim it, and verify the handoff with the restaurant.
 
 [Live app](https://foodbridge-2026.web.app/) · [Community impact](https://foodbridge-2026.web.app/impact) · [Automated checks](https://github.com/markandray/Food-Bridge/actions/workflows/foodbridge.yml)
