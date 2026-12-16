@@ -287,6 +287,10 @@ service cloud.firestore {
       }
     }
 
+    // Only the trusted summary publisher writes this document.
+    match /publicImpact/community {
+      allow get: if true;
+    }
     match /impact/{id} {
       function listingCount(old,d) {
         let ref = listing(d.lastListingId);

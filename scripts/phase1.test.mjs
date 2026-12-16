@@ -225,3 +225,28 @@ test('private reports, duplicate prevention, suspension and reinstatement', asyn
   await decideReport(org, 'reinstated', 'Review overturned');
   assert.ok(await ngo.claimListing(listingId, ngo));
 });
+
+test('only the aggregate impact document is publicly readable and clients cannot publish', async t => {
+  globalThis.process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:' + port;
+  const { initializeApp: init, deleteApp: remove } = await import('firebase-admin/app');
+  const { getFirestore: firestore } = await import('firebase-admin/firestore');
+  const { refreshImpact } = await import('./community-impact.mjs');
+  const seed = init({ projectId }, 'impact-preview');
+  const guest = await client('ImpactGuest');
+  const member = await client('ImpactMember', 'ngo');
+  t.after(() => Promise.all([remove(seed), deleteApp(guest.app), deleteApp(member.app)]));
+  const db = firestore(seed);
+  const ref = doc(guest.db, 'publicImpact', 'community');
+  const before = (await getDoc(ref)).data();
+  const preview = await refreshImpact(db);
+  assert.deepEqual((await getDoc(ref)).data(), before);
+  const { summary } = await refreshImpact(db, true);
+  assert.deepEqual(preview.summary.total, summary.total);
+  assert.deepEqual((await getDoc(ref)).data(), summary);
+  assert.doesNotMatch(JSON.stringify(summary), /pickupAddress|restaurantId|ngoId|foodName|usedCode/);
+  await denied(getDocs(collection(guest.db, 'publicImpact')));
+  await denied(getDoc(doc(guest.db, 'publicImpact', 'other')));
+  await denied(getDocs(collection(guest.db, 'pickups')));
+  await denied(setDoc(ref, summary));
+  await denied(setDoc(doc(member.db, 'publicImpact', 'community'), summary));
+});
