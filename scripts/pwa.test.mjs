@@ -21,11 +21,25 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   await stale.getByText('We couldn’t load this page').waitFor({ timeout: 8000 });
   await stale.getByRole('button', { name: 'Try again' }).click();
   await stale.locator('input[name=email]').waitFor({ timeout: 8000 });
+  await stale.getByRole('button', { name: 'Sign in with Google' }).waitFor();
   await stale.close();
 
   const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const launch = page.getByRole('button', { name: 'Try Live Demo' });
+  await launch.click();
+  const demo = page.getByRole('dialog', { name: 'FoodBridge demo' });
+  for (const name of ['Admin', 'Approve verification', 'Restaurant', 'Publish donation', 'NGO', 'Claim donation', 'Restaurant', 'Confirm collection']) {
+    await demo.getByRole('button', { name, exact: true }).click();
+  }
+  await demo.getByText(/Pickup complete/).waitFor();
+  assert.ok(await demo.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.keyboard.press('Escape');
+  await launch.click();
+  await demo.getByText(/Garden Café · Draft/).waitFor();
+  await demo.getByRole('button', { name: 'Close modal' }).click();
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.locator('input[name=email]').waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);

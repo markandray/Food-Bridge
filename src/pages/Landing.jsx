@@ -1,3 +1,4 @@
+import DemoLauncher from '../components/DemoLauncher';
 import CommunitySummary from '../components/dashboard/CommunitySummary';
 import { useState } from 'react';
 import {
@@ -79,10 +80,11 @@ const Landing = () => {
             <p className="text-lg sm:text-xl text-emerald-100 mb-10 leading-relaxed max-w-2xl">
               Restaurants post available food and pickup times. Nearby NGOs claim donations and coordinate collection directly with the restaurant.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
               <Button to={ctaPath} variant="orange" size="lg" icon={ArrowRight} iconPosition="right">
                   {currentUser ? 'Go to Dashboard' : 'Get Started Free'}
-                </Button>
+              </Button>
+              <DemoLauncher />
               <a href="#how-it-works" className="inline-flex items-center justify-center rounded-lg border border-white/40 px-6 py-3 font-medium text-white hover:bg-white/10">
                 How it works
               </a>
