@@ -100,3 +100,15 @@ test('errors keep backend details out of user-facing text', () => {
   assert.match(requestError({ code: 'permission-denied' }), /access/);
   assert.equal(requestError(new Error('private details'), 'Retry'), 'Retry');
 });
+
+test('food counts require whole units while kilograms allow fractional weights', async () => {
+  const { validateQuantity } = await import('../src/utils/validators.js');
+  for (const unit of ['packets', 'boxes']) {
+    for (const invalid of ['', 0, -1, '301.9', 'NaN', Infinity, 10001]) {
+      assert.ok(validateQuantity(invalid, unit));
+    }
+    for (const valid of ['1', 2, '4.0', 10000]) assert.equal(validateQuantity(valid, unit), null);
+  }
+  assert.ok(validateQuantity('0.09', 'kg'));
+  assert.equal(validateQuantity('0.25', 'kg'), null);
+});

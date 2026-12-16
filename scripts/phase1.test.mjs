@@ -61,11 +61,18 @@ test('Phase 1 permissions and pickup lifecycle', { timeout: 30000 }, async (t) =
   const data = { restaurantId: r.uid, restaurantName: r.name, foodName: 'Rice', city: 'Delhi',
     quantity: '2', unit: 'kg', pickupAddress: 'Private', expiryTime: future,
     pickupWindowStart: new Date(), pickupWindowEnd: future };
+  for (const unit of ['boxes', 'packets']) {
+    await denied(r.createListing({ ...data, unit, quantity: '1.5' }));
+    await denied(r.createListing({ ...data, unit, quantity: 0.9 }));
+  }
   await denied(r.createListing({ ...data, expiryTime: new Date(0) }));
   const id = await r.createListing(data);
   await denied(updateDoc(doc(r.db, 'publicListings', id), { pickupAddress: 'Private' }));
   await denied(updateDoc(doc(r.db, 'listings', id), { restaurantId: a.uid }));
-  await r.updateListing(id, { quantity: '4', id });
+  await denied(r.updateListing(id, { unit: 'packets', quantity: '301.9' }));
+  await r.updateListing(id, { unit: 'boxes', quantity: '4' });
+  await r.updateListing(id, { unit: 'kg', quantity: '0.25' });
+  await r.updateListing(id, { unit: 'kg', quantity: '4', id });
   await denied(getDoc(doc(guest.db, 'listings', id)));
   await denied(getDocs(collection(guest.db, 'publicListings')));
   assert.equal((await guest.getPublicListing(id)).pickupAddress, '');
@@ -101,6 +108,9 @@ test('Phase 1 permissions and pickup lifecycle', { timeout: 30000 }, async (t) =
   assert.equal((await guest.getPublicListing(id)).status, 'completed');
   const another = await r.createListing(data);
   const values = { foodName: 'Rice', city: 'Delhi', quantity: 2, unit: 'kg', neededBy: future };
+  for (const unit of ['boxes', 'packets']) {
+    await denied(other.publishRequest({ ...values, unit, quantity: 1.5 }, other));
+  }
   await denied(r.publishRequest(values, r));
   await denied(other.publishRequest({ ...values, city: 'Mumbai' }, other));
   await denied(other.publishRequest({ ...values, neededBy: new Date(0) }, other));

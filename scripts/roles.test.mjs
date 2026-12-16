@@ -90,7 +90,21 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
     pickupWindowStart: future(1), pickupWindowEnd: future(2), pickupAddress: '12 Market Road, Delhi' })) {
     await restaurant.locator('[name=' + name + ']').fill(value);
   }
-  await restaurant.selectOption('[name=unit]', 'kg');
+  async function checkQuantity(page, unit) {
+    const amount = page.locator('[name=quantity]');
+    await page.selectOption('[name=unit]', 'kg');
+    await amount.fill('1.25');
+    assert.ok(await amount.evaluate(el => el.validity.valid));
+    await page.selectOption('[name=unit]', unit);
+    await page.getByText(`Enter a whole number of ${unit}, at least 1.`).waitFor();
+    assert.equal(await amount.inputValue(), '1.25');
+    assert.equal(await amount.getAttribute('aria-invalid'), 'true');
+    assert.ok(await amount.evaluate(el => el.validity.stepMismatch));
+    await amount.fill('4');
+    assert.ok(await amount.evaluate(el => el.validity.valid));
+    await page.selectOption('[name=unit]', 'kg');
+  }
+  await checkQuantity(restaurant, 'packets');
   await restaurant.selectOption('[name=city]', 'Delhi');
   await button(restaurant, '🍚 Rice').click();
   await button(restaurant, 'Post Listing').click();
@@ -111,7 +125,7 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   await ngo.waitForFunction(label => document.activeElement.getAttribute('aria-label') === label || document.activeElement.textContent.trim() === label, 'New request');
   await button(ngo, 'New request').click();
   await ngo.locator('[name=foodName]').fill(foodName);
-  await ngo.locator('[name=quantity]').fill('4');
+  await checkQuantity(ngo, 'boxes');
   await ngo.locator('[name=neededBy]').fill(future(3));
   await button(ngo, 'Publish request').click();
   await button(ngo, 'View offers').waitFor();

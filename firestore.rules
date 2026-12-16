@@ -10,6 +10,12 @@ service cloud.firestore {
     function changed(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
+    function validQuantity(d) {
+      let amount = float(d.quantity);
+      return (d.quantity is number || d.quantity is string)
+        && amount >= 0.1 && amount <= 10000
+        && (d.unit == 'kg' || (d.unit in ['packets','boxes'] && amount == math.floor(amount)));
+    }
     function participant(p) { return signed() && (uid() == p.restaurantId || uid() == p.ngoId); }
 
     function report(id) { return /databases/$(database)/documents/reports/$(id); }
@@ -156,7 +162,7 @@ service cloud.firestore {
       }
       function valid(d) {
         return d.expiryTime > request.time && d.expiryTime is timestamp
-          && d.unit in ['kg','boxes','packets'] && float(d.quantity) >= 0.1 && float(d.quantity) <= 10000;
+          && validQuantity(d);
       }
       allow read: if signed();
       allow create: if role('restaurant') && active(uid()) && request.resource.data.restaurantId == uid()
@@ -246,8 +252,7 @@ service cloud.firestore {
           && d.keys().hasOnly(['ngoId','ngoName','city','foodName','quantity','unit','neededBy','createdAt','status'])
           && d.city in owner.get('cities', [owner.city]) && d.status == 'open'
           && d.foodName is string && d.foodName.size() > 1 && d.foodName.size() <= 80
-          && d.quantity is number && d.quantity >= 0.1 && d.quantity <= 10000
-          && d.unit in ['kg','boxes','packets'] && d.createdAt == request.time
+          && d.quantity is number && validQuantity(d) && d.createdAt == request.time
           && d.neededBy is timestamp && d.neededBy > request.time;
       }
       function accepted(d) {

@@ -1,8 +1,9 @@
+import QuantityFields from '../common/QuantityFields';
 import { requestError } from '../../utils/requestError';
 import { useState } from 'react';
 import { Upload, MapPin } from 'lucide-react';
 import { validateListingForm, isFormValid } from '../../utils/validators';
-import { CITIES, FOOD_UNITS, FOOD_TAGS, LISTING_LIMITS } from '../../utils/constants';
+import { CITIES, FOOD_TAGS, LISTING_LIMITS } from '../../utils/constants';
 import { geocodeAddress } from '../../services/geocoding.service';
 import { toDatetimeLocalString } from '../../utils/dateHelpers';
 import Button from '../common/Button';
@@ -57,7 +58,8 @@ const ListingForm = ({
     const validationErrors = validateListingForm(formData);
     if (!isFormValid(validationErrors)) {
       setErrors(validationErrors);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const field = e.currentTarget.elements.namedItem(Object.keys(validationErrors)[0]);
+      field?.focus?.();
       return;
     }
     setSubmitting(true);
@@ -129,26 +131,7 @@ const ListingForm = ({
           hint={`${formData.foodName.length}/${LISTING_LIMITS.FOOD_NAME_MAX} characters`}
         />
 
-        <div className="grid grid-cols-2 gap-4">
-          <Input
-            label="Quantity" name="quantity" type="number" value={formData.quantity} onChange={handleChange}
-            placeholder="e.g. 10" error={errors.quantity} required
-            min={LISTING_LIMITS.QUANTITY_MIN} max={LISTING_LIMITS.QUANTITY_MAX} step="0.1"
-          />
-          <div className="flex flex-col gap-1">
-            <label htmlFor="unit" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              Unit <span className="text-red-500">*</span>
-            </label>
-            <select id="unit" name="unit" value={formData.unit} onChange={handleChange}
-              className={`${selectBase} ${selectBorder(errors.unit)}`}>
-              <option value="">Select unit</option>
-              {FOOD_UNITS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-            {errors.unit && <p className="text-xs text-red-600 dark:text-red-400">⚠ {errors.unit}</p>}
-          </div>
-        </div>
+        <QuantityFields quantity={formData.quantity} unit={formData.unit} onChange={handleChange} errors={errors} />
 
         <div className="flex flex-col gap-1">
           <label htmlFor="description" className="text-sm font-medium text-slate-700 dark:text-slate-300">

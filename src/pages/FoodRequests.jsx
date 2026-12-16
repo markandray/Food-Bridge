@@ -1,3 +1,4 @@
+import QuantityFields from '../components/common/QuantityFields';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Clock, HandHeart, MapPin, Plus, ChevronDown } from 'lucide-react';
@@ -40,6 +41,7 @@ function useAction() {
 function NewRequest({ user, close }) {
   const { busy, run } = useAction();
   const [error, setError] = useState('');
+  const [amount, setAmount] = useState({ quantity: '', unit: FOOD_UNITS[0].value });
   function submit(event) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
@@ -56,11 +58,7 @@ function NewRequest({ user, close }) {
         <label className="block">Food needed
           <input className={input} required name="foodName" placeholder="e.g. Cooked rice" maxLength={80} />
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label>Quantity<input className={input} name="quantity" type="number" min="0.1" max="10000" step="0.1" required /></label>
-          <label>Unit<select className={input} name="unit">{FOOD_UNITS.map(unit =>
-            <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
-        </div>
+        <QuantityFields {...amount} onChange={({ target }) => setAmount({ ...amount, [target.name]: target.value })} />
         <label className="block">City<select className={input} name="city">
           {(user.cities?.length ? user.cities : [user.city]).map(city => <option key={city}>{city}</option>)}
         </select></label>

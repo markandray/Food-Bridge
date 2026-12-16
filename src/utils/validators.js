@@ -1,4 +1,4 @@
-import { LISTING_LIMITS } from './constants';
+import { LISTING_LIMITS } from './constants.js';
 
 const isEmpty = (value) =>
   value === null || value === undefined || String(value).trim() === '';
@@ -97,10 +97,13 @@ export const validateFoodName = (name) => {
   return null;
 };
 
-export const validateQuantity = (qty) => {
+export const validateQuantity = (qty, unit) => {
   if (isEmpty(qty)) return 'Quantity is required';
   const num = Number(qty);
-  if (isNaN(num)) return 'Quantity must be a number';
+  if (!Number.isFinite(num)) return 'Quantity must be a number';
+  if ((unit === 'packets' || unit === 'boxes') && (!Number.isInteger(num) || num < 1)) {
+    return `Enter a whole number of ${unit}, at least 1.`;
+  }
   if (num < LISTING_LIMITS.QUANTITY_MIN) return `Quantity must be at least ${LISTING_LIMITS.QUANTITY_MIN}`;
   if (num > LISTING_LIMITS.QUANTITY_MAX) return `Quantity cannot exceed ${LISTING_LIMITS.QUANTITY_MAX}`;
   return null;
@@ -144,7 +147,7 @@ export const validateListingForm = (values) => {
   const foodNameError = validateFoodName(values.foodName);
   if (foodNameError) errors.foodName = foodNameError;
 
-  const quantityError = validateQuantity(values.quantity);
+  const quantityError = validateQuantity(values.quantity, values.unit);
   if (quantityError) errors.quantity = quantityError;
 
   const unitError = validateUnit(values.unit);
