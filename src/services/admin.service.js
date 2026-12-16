@@ -7,6 +7,8 @@ import {
   collection,
   doc,
   getDocs,
+  limit,
+  onSnapshot,
   writeBatch,
   query,
   where,
@@ -14,6 +16,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { WorkflowError } from '../utils/requestError';
 import { COLLECTIONS, ROLES } from '../utils/constants';
 
 // ---------------------------------------------------------------------------
@@ -50,56 +53,45 @@ export const getAllNGOs = async () => {
 };
 
 // ---------------------------------------------------------------------------
-// verifyNGO
-//
-// Sets isVerified: true on the NGO's user document.
-// Records verifiedAt timestamp and the admin's UID as verifiedBy.
-//
-// @param {string} ngoUid   - UID of the NGO to verify
-// @param {string} adminUid - UID of the admin performing the action
-// ---------------------------------------------------------------------------
-export const verifyNGO = async (ngoUid, adminUid) => {
-  try {
-    const ref = doc(db, COLLECTIONS.USERS, ngoUid);
-    const batch = writeBatch(db);
-    batch.update(ref, {
-      isVerified: true,
-      verifiedAt: serverTimestamp(),
-      verifiedBy: adminUid,
-    });
-    batch.update(doc(db, 'profiles', ngoUid), { isVerified: true });
-    await batch.commit();
-  } catch (error) {
-    console.error('verifyNGO failed:', error);
-    throw error;
-  }
+export const reviewReasons = {
+  approve: ['Organization details confirmed', 'Registration checked', 'Partner reference confirmed'],
+  revoke: ['Organization details need review', 'Registration needs renewal', 'Organization requested removal'],
 };
 
-// ---------------------------------------------------------------------------
-// unverifyNGO
-//
-// Reverts isVerified to false and clears verification metadata.
-//
-// @param {string} ngoUid - UID of the NGO to unverify
-// ---------------------------------------------------------------------------
-export const unverifyNGO = async (ngoUid) => {
-  try {
-    const ref = doc(db, COLLECTIONS.USERS, ngoUid);
-    const batch = writeBatch(db);
-    batch.update(ref, {
-      isVerified: false,
-      verifiedAt: null,
-      verifiedBy: null,
-    });
-    batch.update(doc(db, 'profiles', ngoUid), { isVerified: false });
-    await batch.commit();
-  } catch (error) {
-    console.error('unverifyNGO failed:', error);
-    throw error;
+export async function reviewNGO(ngo, adminId, reason) {
+  const verified = !ngo.isVerified;
+  if (!reviewReasons[verified ? 'approve' : 'revoke'].includes(reason)) {
+    throw new WorkflowError('Select a reason for this decision.');
   }
-};
+  const user = doc(db, COLLECTIONS.USERS, ngo.id);
+  const event = doc(collection(user, 'verificationHistory'));
+  const batch = writeBatch(db);
+  batch.update(user, {
+    isVerified: verified, verifiedBy: verified ? adminId : null,
+    verifiedAt: verified ? serverTimestamp() : null,
+    reviewId: event.id, reviewReason: reason, reviewedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'profiles', ngo.id), { isVerified: verified });
+  batch.set(event, {
+    previousId: ngo.reviewId ?? null, adminId, verified, reason, createdAt: serverTimestamp(),
+  });
+  await batch.commit();
+  return event.id;
+}
 
-// ---------------------------------------------------------------------------
+export async function getReviewHistory(id) {
+  const source = collection(db, COLLECTIONS.USERS, id, 'verificationHistory');
+  const snapshot = await getDocs(query(source, orderBy('createdAt', 'desc'), limit(5)));
+  return snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+}
+
+export function subscribeVerification(id, receive, fail) {
+  return onSnapshot(doc(db, COLLECTIONS.USERS, id), snapshot => {
+    const data = snapshot.data();
+    receive(data ? [{ verified: data.isVerified, reason: data.reviewReason, at: data.reviewedAt ?? data.verifiedAt }] : []);
+  }, fail);
+}
+
 // getVerificationStats
 //
 // Derives summary numbers from an already-fetched NGO array.

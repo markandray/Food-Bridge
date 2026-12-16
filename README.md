@@ -210,7 +210,7 @@ foodbridge/
 │   │       ├── ManageListings.jsx   # All listings with status filter, edit, delete, complete, post again, chat
 │   │       └── PostFood.jsx         # Listing creation form with Post Again template support
 │   ├── services/
-│   │   ├── admin.service.js         # getAllNGOs, verifyNGO, unverifyNGO, getVerificationStats
+│   │   ├── admin.service.js         # getAllNGOs, reviewNGO, getReviewHistory, getVerificationStats
 │   │   ├── analytics.service.js     # Pure aggregation functions — no Firestore calls; receive completedPickups[]
 │   │   ├── auth.service.js          # signupUser (atomic cleanup), loginUser, logoutUser, Google sign-in, getFriendlyAuthError
 │   │   ├── chat.service.js          # subscribeToMessages, sendMessage (with notification)
@@ -419,6 +419,14 @@ The integration command starts local Auth and Firestore emulators for `demo-food
 On supported browsers, use Install app or Add to Home Screen. The production service worker caches only the reconnect page and its icon. Reconnect and check My Pickups before retrying a claim. The open app shows a warning when the browser reports it is offline.
 
 The mobile Chrome test uses the latest build. For a local build without production credentials, run `VITE_FIREBASE_API_KEY=demo-key VITE_FIREBASE_PROJECT_ID=demo-foodbridge VITE_FIREBASE_AUTH_DOMAIN=localhost npm run build` before `npm run test:pwa`.
+
+### NGO verification reviews
+
+An admin opens Verify or Unverify, reviews the organization and up to five recent decisions, chooses a reason and confirms. The badge records a manual FoodBridge review. It does not establish legal status or food safety, and it does not change pickup permissions.
+
+Each decision updates the private user, the directory badge and an append-only record under `users/{uid}/verificationHistory/{reviewId}` together. Firestore checks the signed-in reviewer, server time and previous review ID. If another admin acted first, refresh and review the new decision. Only admins can read the history. The NGO dashboard watches its own user document for live status and the latest reason. The directory shows only the verification flag alongside existing profile fields.
+
+Existing badges remain valid. History starts with the first decision under these rules. Release the rules and app together and refresh any open admin tabs. Older one-click verification actions will fail once these rules are active. The dashboard listener and review records consume Firestore quota.
 
 ### Pickup alerts and expiry
 

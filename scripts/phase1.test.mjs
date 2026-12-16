@@ -147,10 +147,29 @@ test('admin verification keeps the directory in sync and cannot grant roles', as
   const ngo = await client('Charity', 'ngo');
   t.after(() => Promise.all([admin, ngo].map(actor => deleteApp(actor.app))));
   await store.doc('users/' + admin.uid).set({ uid: admin.uid, role: 'admin' });
-  const { verifyNGO, unverifyNGO } = await import('../src/services/admin.service.js?actor=Operator');
-  await verifyNGO(ngo.uid, admin.uid);
+  const { reviewNGO, getReviewHistory } = await import('../src/services/admin.service.js?actor=Operator');
+  const pending = { id: ngo.uid, isVerified: false };
+  await assert.rejects(reviewNGO(pending, admin.uid, 'invalid'), /Select a reason/);
+  await denied(reviewNGO(pending, 'wrong-actor', 'Registration checked'));
+  await denied(updateDoc(doc(admin.db, 'users', ngo.uid), {
+    isVerified: true, verifiedBy: admin.uid, verifiedAt: serverTimestamp(),
+  }));
+  const first = await reviewNGO(pending, admin.uid, 'Registration checked');
+  const path = ['users', ngo.uid, 'verificationHistory', first];
+  await denied(getDoc(doc(ngo.db, ...path)));
+  await denied(updateDoc(doc(admin.db, ...path), { reason: 'changed' }));
+  await denied(setDoc(doc(admin.db, 'users', ngo.uid, 'verificationHistory', 'extra'), { adminId: admin.uid }));
+  const directory = (await getDoc(doc(ngo.db, 'profiles', ngo.uid))).data();
+  assert.equal(directory.reviewReason, undefined);
+  assert.equal(directory.verifiedBy, undefined);
   assert.equal((await getDoc(doc(ngo.db, 'profiles', ngo.uid))).data().isVerified, true);
   await denied(updateDoc(doc(admin.db, 'users', ngo.uid), { role: 'admin' }));
-  await unverifyNGO(ngo.uid);
+  await reviewNGO({ ...pending, isVerified: true, reviewId: first }, admin.uid, 'Registration needs renewal');
+  await denied(reviewNGO(pending, admin.uid, 'Registration checked'));
+  const history = await getReviewHistory(ngo.uid);
+  assert.deepEqual(history.map(item => item.verified), [false, true]);
+  assert.equal(history[0].previousId, first);
+  assert.equal(history[0].adminId, admin.uid);
+  assert.equal((await getDoc(doc(ngo.db, 'users', ngo.uid))).data().reviewReason, 'Registration needs renewal');
   assert.equal((await getDoc(doc(ngo.db, 'profiles', ngo.uid))).data().isVerified, false);
 });

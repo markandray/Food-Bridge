@@ -1,3 +1,6 @@
+import useSubscription from '../../hooks/useSubscription';
+import { subscribeVerification } from '../../services/admin.service';
+import { formatDateTime } from '../../utils/dateHelpers';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Package, CheckCircle, Leaf, Clock, Archive } from 'lucide-react';
@@ -12,6 +15,8 @@ import { ROUTES, ROLES } from '../../utils/constants';
 
 const NgoDashboard = () => {
   const { userProfile } = useAuth();
+  const verification = useSubscription(userProfile?.uid, subscribeVerification, 'Could not load verification status.');
+  const decision = verification.data[0];
 
   const { listings: availableListings, loading: listingsLoading } = useListings(
     { city: userProfile?.city }, 'browse'
@@ -56,6 +61,18 @@ const NgoDashboard = () => {
               : `No food available in ${userProfile?.city} right now. Check back soon.`}
           </p>
         </div>
+
+        {verification.error && <p role="alert">{verification.error}</p>}
+        {decision && (
+          <section aria-label="Organization verification" className="mb-6 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <p role="status" className="font-semibold">
+              {decision.verified ? 'Verified NGO' : decision.reason ? 'Verification removed' : 'Verification pending'}
+            </p>
+            {decision.reason && <p className="mt-1">{decision.reason} · {formatDateTime(decision.at)}</p>}
+            <p className="mt-1 text-xs">{decision.verified ? 'Your verified badge appears on your organization profile.'
+              : 'You can continue to browse donations and coordinate pickups without a badge.'}</p>
+          </section>
+        )}
 
         {/* Quick actions */}
         <div className="flex flex-wrap gap-3 mb-8">

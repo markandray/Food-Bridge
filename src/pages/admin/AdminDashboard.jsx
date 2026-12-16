@@ -4,7 +4,7 @@
 // Fetches all NGOs on mount, derives stats client-side, supports
 // search + filter, and allows verify/unverify actions.
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   ShieldCheck, ShieldOff, Search, Users,
   CheckCircle, Clock, TrendingUp, RefreshCw,
@@ -14,6 +14,7 @@ import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import Sidebar from '../../components/layout/Sidebar';
 import StatsCard from '../../components/dashboard/StatsCard';
+import VerificationReview from '../../components/common/VerificationReview';
 import VerifiedBadge from '../../components/common/VerifiedBadge';
 import Spinner from '../../components/common/Spinner';
 import EmptyState from '../../components/common/EmptyState';
@@ -21,8 +22,6 @@ import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import {
   getAllNGOs,
-  verifyNGO,
-  unverifyNGO,
   getVerificationStats,
 } from '../../services/admin.service';
 import { formatDateTime } from '../../utils/dateHelpers';
@@ -32,7 +31,7 @@ import { formatDateTime } from '../../utils/dateHelpers';
 // ---------------------------------------------------------------------------
 const TABS = [
   { key: 'all',      label: 'All NGOs'   },
-  { key: 'pending',  label: 'Pending'    },
+  { key: 'pending',  label: 'Unverified'    },
   { key: 'verified', label: 'Verified'   },
 ];
 
@@ -40,12 +39,12 @@ const cn = (...classes) => classes.filter(Boolean).join(' ');
 
 const AdminDashboard = () => {
   const { currentUser }        = useAuth();
-  const { showSuccess, showError } = useToast();
+  const { showSuccess } = useToast();
 
   const [ngos, setNgos]           = useState([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
-  const [actionLoading, setActionLoading] = useState(null);
+  const [review, setReview] = useState(null);
   const [searchTerm, setSearchTerm]       = useState('');
   const [activeTab, setActiveTab]         = useState('all');
 
@@ -94,44 +93,11 @@ const AdminDashboard = () => {
   }, [ngos, activeTab, searchTerm]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  const handleVerify = useCallback(async (ngo) => {
-    setActionLoading(ngo.id);
-    try {
-      await verifyNGO(ngo.id, currentUser.uid);
-      // Update local state — no re-fetch needed
-      setNgos((prev) =>
-        prev.map((n) =>
-          n.id === ngo.id
-            ? { ...n, isVerified: true, verifiedBy: currentUser.uid }
-            : n
-        )
-      );
-      showSuccess(`${ngo.name} has been verified.`);
-    } catch (err) {
-      showError(requestError(err, 'Failed to verify NGO.'));
-    } finally {
-      setActionLoading(null);
-    }
-  }, [currentUser, showSuccess, showError]);
-
-  const handleUnverify = useCallback(async (ngo) => {
-    setActionLoading(ngo.id);
-    try {
-      await unverifyNGO(ngo.id);
-      setNgos((prev) =>
-        prev.map((n) =>
-          n.id === ngo.id
-            ? { ...n, isVerified: false, verifiedAt: null, verifiedBy: null }
-            : n
-        )
-      );
-      showSuccess(`${ngo.name} has been unverified.`);
-    } catch (err) {
-      showError(requestError(err, 'Failed to unverify NGO.'));
-    } finally {
-      setActionLoading(null);
-    }
-  }, [showSuccess, showError]);
+  function onSaved(updated) {
+    setNgos(items => items.map(item => item.id === updated.id ? updated : item));
+    setReview(null);
+    showSuccess(updated.isVerified ? `${updated.name} has been verified.` : `Removed verification for ${updated.name}.`);
+  }
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -183,12 +149,12 @@ const AdminDashboard = () => {
             subtitle="Approved NGOs"
           />
           <StatsCard
-            title="Pending"
+            title="Unverified"
             value={stats.pending}
             icon={Clock}
             color="amber"
             loading={loading}
-            subtitle="Awaiting review"
+            subtitle="Pending or badge removed"
           />
           <StatsCard
             title="Verification Rate"
@@ -264,7 +230,7 @@ const AdminDashboard = () => {
             <EmptyState
               icon={ShieldCheck}
               title={
-                activeTab === 'pending'  ? 'No pending NGOs'  :
+                activeTab === 'pending'  ? 'No unverified NGOs'  :
                 activeTab === 'verified' ? 'No verified NGOs' :
                 'No NGOs found'
               }
@@ -293,7 +259,6 @@ const AdminDashboard = () => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                   {filteredNgos.map((ngo) => {
-                    const isThisLoading = actionLoading === ngo.id;
                     return (
                       <tr
                         key={ngo.id}
@@ -357,7 +322,7 @@ const AdminDashboard = () => {
                           ) : (
                             <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
                               <Clock className="h-3.5 w-3.5" />
-                              Pending
+                              {ngo.reviewId ? 'Badge removed' : 'Pending'}
                             </span>
                           )}
                         </td>
@@ -369,8 +334,7 @@ const AdminDashboard = () => {
                               variant="ghost"
                               size="sm"
                               icon={ShieldOff}
-                              loading={isThisLoading}
-                              onClick={() => handleUnverify(ngo)}
+                              onClick={() => setReview(ngo)}
                             >
                               Unverify
                             </Button>
@@ -379,8 +343,7 @@ const AdminDashboard = () => {
                               variant="primary"
                               size="sm"
                               icon={ShieldCheck}
-                              loading={isThisLoading}
-                              onClick={() => handleVerify(ngo)}
+                              onClick={() => setReview(ngo)}
                             >
                               Verify
                             </Button>
@@ -394,6 +357,8 @@ const AdminDashboard = () => {
             </div>
           )}
         </div>
+        {review && <VerificationReview ngo={review} adminId={currentUser.uid}
+          onClose={() => setReview(null)} onSaved={onSaved} />}
       </main>
     </div>
   );

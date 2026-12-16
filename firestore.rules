@@ -19,12 +19,34 @@ service cloud.firestore {
         && request.resource.data.role in ['ngo','restaurant']
         && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly(['uid','role','email','phone','name','city','cities','photoURL','createdAt']);
+      function reviewed(d) {
+        let event = /databases/$(database)/documents/users/$(id)/verificationHistory/$(d.reviewId);
+        let profile = /databases/$(database)/documents/profiles/$(id);
+        return d.isVerified is bool && d.isVerified != resource.data.get('isVerified', false)
+          && d.reviewedAt == request.time && !exists(event) && existsAfter(event)
+          && getAfter(profile).data.isVerified == d.isVerified
+          && (d.isVerified
+            ? d.verifiedBy == uid() && d.verifiedAt == request.time
+              && d.reviewReason in ['Organization details confirmed','Registration checked','Partner reference confirmed']
+            : d.verifiedBy == null && d.verifiedAt == null
+              && d.reviewReason in ['Organization details need review','Registration needs renewal','Organization requested removal']);
+      }
       allow update: if role('admin') && resource.data.role == 'ngo'
-        && changed(['isVerified','verifiedAt','verifiedBy'])
-        && (request.resource.data.isVerified == true
-          ? request.resource.data.verifiedBy == uid() && request.resource.data.verifiedAt == request.time
-          : request.resource.data.isVerified == false && request.resource.data.verifiedBy == null
-            && request.resource.data.verifiedAt == null);
+        && changed(['isVerified','verifiedAt','verifiedBy','reviewId','reviewReason','reviewedAt'])
+        && reviewed(request.resource.data);
+
+      match /verificationHistory/{eventId} {
+        function matchesDecision(d) {
+          let before = get(user(id)).data;
+          let after = getAfter(user(id)).data;
+          return before.role == 'ngo' && after.reviewId == eventId && after.reviewedAt == request.time
+            && before.get('reviewId', null) != eventId
+            && d == {'previousId': before.get('reviewId', null), 'adminId': uid(),
+              'verified': after.isVerified, 'reason': after.reviewReason, 'createdAt': request.time};
+        }
+        allow read: if role('admin');
+        allow create: if role('admin') && matchesDecision(request.resource.data);
+      }
     }
     match /profiles/{id} {
       function validProfile(d) {

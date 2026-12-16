@@ -65,7 +65,18 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   const { page: ngo, uid } = await signIn('ngo', '/ngo/dashboard');
   const { page: admin } = await signIn('admin', '/admin');
   await admin.locator('[name=search]').fill('ngo' + run);
+  const status = ngo.getByRole('region', { name: 'Organization verification' });
+  await status.getByText('Verification pending').waitFor();
   await button(admin, 'Verify').click();
+  const review = admin.getByRole('dialog');
+  assert.ok(await button(review, 'Confirm verification').isDisabled());
+  await review.getByRole('combobox').selectOption('Registration checked');
+  await button(review, 'Confirm verification').click();
+  await status.getByText('Verified NGO').waitFor();
+  await status.getByText(/Registration checked/).waitFor();
+  await button(admin, 'Unverify').click();
+  await review.getByText(/Registration checked/).waitFor();
+  await button(review, 'Cancel').click();
   await button(admin, 'Unverify').waitFor();
   assert.equal((await db.doc('users/' + uid).get()).get('isVerified'), true);
   await ngo.goto('/admin');
