@@ -1,8 +1,9 @@
 import ConnectionStatus from './components/layout/ConnectionStatus';
 // src/App.jsx
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import {
   createBrowserRouter,
+  useMatches,
   RouterProvider,
   Outlet,
 } from 'react-router-dom';
@@ -39,7 +40,14 @@ const BrowseListings      = lazy(() => import('./pages/ngo/BrowseListings'));
 const ClaimedPickups      = lazy(() => import('./pages/ngo/ClaimedPickups'));
 const PickupHistory       = lazy(() => import('./pages/ngo/PickupHistory'));
 
-const ScrollRestorer = () => { useScrollRestoration(); return null; };
+const RouteEffects = () => {
+  useScrollRestoration();
+  const title = useMatches().at(-1)?.handle?.title;
+  useEffect(() => {
+    document.title = title ? `${title} | FoodBridge` : 'FoodBridge';
+  }, [title]);
+  return null;
+};
 
 const PageLoadingFallback = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
@@ -52,7 +60,7 @@ const PageLoadingFallback = () => (
 
 const AppLayout = () => (
   <div className="min-h-screen flex flex-col bg-slate-50">
-    <ScrollRestorer />
+    <RouteEffects />
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-white focus:text-black focus:p-4">Skip to content</a>
     <Navbar />
     <ConnectionStatus />
@@ -70,13 +78,13 @@ const router = createBrowserRouter([
     element: <AppLayout />,
     errorElement: <ErrorBoundary routeFailure />,
     children: [
-      { path: ROUTES.IMPACT, element: <Impact /> },
-      { path: ROUTES.HOME,   element: <Landing /> },
-      { path: ROUTES.LOGIN,  element: <Login />   },
-      { path: ROUTES.SIGNUP, element: <Signup />  },
+      { path: ROUTES.IMPACT, handle: { title: 'Community impact' }, element: <Impact /> },
+      { path: ROUTES.HOME, handle: { title: 'Share surplus food' },   element: <Landing /> },
+      { path: ROUTES.LOGIN, handle: { title: 'Log in' },  element: <Login />   },
+      { path: ROUTES.SIGNUP, handle: { title: 'Sign up' }, element: <Signup />  },
 
       {
-        path: ROUTES.COMPLETE_PROFILE,
+        path: ROUTES.COMPLETE_PROFILE, handle: { title: 'Complete your profile' },
         element: (
           <CompleteProfileRoute>
             <CompleteProfile />
@@ -85,7 +93,7 @@ const router = createBrowserRouter([
       },
 
       {
-        path: ROUTES.PROFILE,
+        path: ROUTES.PROFILE, handle: { title: 'Organization profile' },
         element: <ProtectedRoute><Profile /></ProtectedRoute>,
       },
 
@@ -93,18 +101,18 @@ const router = createBrowserRouter([
       // Guests can fetch one address-free publicListings document.
       // ROUTES.PUBLIC_LISTING = '/listing/:listingId'
       {
-        path: ROUTES.PUBLIC_LISTING,
+        path: ROUTES.PUBLIC_LISTING, handle: { title: 'Donation details' },
         element: <PublicListing />,
       },
 
       {
-        path: ROUTES.FOOD_REQUESTS,
+        path: ROUTES.FOOD_REQUESTS, handle: { title: 'Food requests' },
         element: <ProtectedRoute><FoodRequests /></ProtectedRoute>,
       },
 
       // Restaurant routes
       {
-        path: ROUTES.RESTAURANT_DASHBOARD,
+        path: ROUTES.RESTAURANT_DASHBOARD, handle: { title: 'Restaurant dashboard' },
         element: (
           <ProtectedRoute requiredRole={ROLES.RESTAURANT}>
             <RestaurantDashboard />
@@ -112,7 +120,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: ROUTES.RESTAURANT_POST_FOOD,
+        path: ROUTES.RESTAURANT_POST_FOOD, handle: { title: 'Post food' },
         element: (
           <ProtectedRoute requiredRole={ROLES.RESTAURANT}>
             <PostFood />
@@ -120,7 +128,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: ROUTES.RESTAURANT_MANAGE_LISTINGS,
+        path: ROUTES.RESTAURANT_MANAGE_LISTINGS, handle: { title: 'Manage listings' },
         element: (
           <ProtectedRoute requiredRole={ROLES.RESTAURANT}>
             <ManageListings />
@@ -128,7 +136,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: ROUTES.RESTAURANT_DONATION_HISTORY,
+        path: ROUTES.RESTAURANT_DONATION_HISTORY, handle: { title: 'Donation history' },
         element: (
           <ProtectedRoute requiredRole={ROLES.RESTAURANT}>
             <DonationHistory />
@@ -137,7 +145,7 @@ const router = createBrowserRouter([
       },
 
       {
-        path: ROUTES.RESTAURANT_ANALYTICS,
+        path: ROUTES.RESTAURANT_ANALYTICS, handle: { title: 'Donation analytics' },
         element: (
           <ProtectedRoute requiredRole={ROLES.RESTAURANT}>
             <Analytics />
@@ -147,7 +155,7 @@ const router = createBrowserRouter([
 
       // NGO routes
       {
-        path: ROUTES.NGO_DASHBOARD,
+        path: ROUTES.NGO_DASHBOARD, handle: { title: 'NGO dashboard' },
         element: (
           <ProtectedRoute requiredRole={ROLES.NGO}>
             <NgoDashboard />
@@ -155,7 +163,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: ROUTES.NGO_BROWSE_LISTINGS,
+        path: ROUTES.NGO_BROWSE_LISTINGS, handle: { title: 'Browse donations' },
         element: (
           <ProtectedRoute requiredRole={ROLES.NGO}>
             <BrowseListings />
@@ -163,7 +171,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: ROUTES.NGO_CLAIMED_PICKUPS,
+        path: ROUTES.NGO_CLAIMED_PICKUPS, handle: { title: 'My pickups' },
         element: (
           <ProtectedRoute requiredRole={ROLES.NGO}>
             <ClaimedPickups />
@@ -171,7 +179,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: ROUTES.NGO_PICKUP_HISTORY,
+        path: ROUTES.NGO_PICKUP_HISTORY, handle: { title: 'Pickup history' },
         element: (
           <ProtectedRoute requiredRole={ROLES.NGO}>
             <PickupHistory />
@@ -181,7 +189,7 @@ const router = createBrowserRouter([
 
       // Admin routes
       {
-        path: ROUTES.ADMIN_DASHBOARD,
+        path: ROUTES.ADMIN_DASHBOARD, handle: { title: 'Admin dashboard' },
         element: (
           <ProtectedRoute requiredRole={ROLES.ADMIN}>
             <AdminDashboard />
@@ -189,7 +197,7 @@ const router = createBrowserRouter([
         ),
       },
 
-      { path: ROUTES.NOT_FOUND, element: <NotFound /> },
+      { path: ROUTES.NOT_FOUND, handle: { title: 'Page not found' }, element: <NotFound /> },
     ],
   },
 ]);

@@ -1,12 +1,11 @@
 import CommunitySummary from '../components/dashboard/CommunitySummary';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowRight, Leaf, Clock,
   MapPin, Shield, TrendingUp, ChevronRight, Star
 } from 'lucide-react';
 import Button from '../components/common/Button';
-import { ROUTES } from '../utils/constants';
+import { ROUTES, dashboardFor } from '../utils/constants';
 import useAuth from '../hooks/useAuth';
 
 const HOW_IT_WORKS_RESTAURANT = [
@@ -57,7 +56,7 @@ const Landing = () => {
   const [activeRole, setActiveRole] = useState('restaurant');
   const { currentUser, role } = useAuth();
   const ctaPath = currentUser
-    ? role === 'restaurant' ? ROUTES.RESTAURANT_DASHBOARD : ROUTES.NGO_DASHBOARD
+    ? dashboardFor(role)
     : ROUTES.SIGNUP;
   const steps = activeRole === 'restaurant' ? HOW_IT_WORKS_RESTAURANT : HOW_IT_WORKS_NGO;
 
@@ -75,21 +74,17 @@ const Landing = () => {
               <span>Fighting food waste across India</span>
             </div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight mb-6">
-              Surplus food finds <span className="text-orange-400">hungry hands.</span>
+              Share surplus food <span className="text-orange-300">in your city.</span>
             </h1>
             <p className="text-lg sm:text-xl text-emerald-100 mb-10 leading-relaxed max-w-2xl">
-              FoodBridge connects restaurants with surplus food to NGOs who distribute it to people in need — in real time, in your city. Every meal saved is a win for the community.
+              Restaurants post available food and pickup times. Nearby NGOs claim donations and coordinate collection directly with the restaurant.
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
-              <Link to={ctaPath}>
-                <Button variant="orange" size="lg" icon={ArrowRight} iconPosition="right">
+              <Button to={ctaPath} variant="orange" size="lg" icon={ArrowRight} iconPosition="right">
                   {currentUser ? 'Go to Dashboard' : 'Get Started Free'}
                 </Button>
-              </Link>
-              <a href="#how-it-works">
-                <Button variant="secondary" size="lg" className="bg-white/10 border-white/20 text-white hover:bg-white/20">
-                  How it works
-                </Button>
+              <a href="#how-it-works" className="inline-flex items-center justify-center rounded-lg border border-white/40 px-6 py-3 font-medium text-white hover:bg-white/10">
+                How it works
               </a>
             </div>
           </div>
@@ -166,9 +161,7 @@ const Landing = () => {
             <p className="text-slate-300 text-lg leading-relaxed mb-8">
               Restaurants can share what is available and when it needs to be collected. NGOs can match donations to local needs and confirm the handoff with a pickup code.
             </p>
-            <Link to={ROUTES.SIGNUP}>
-              <Button variant="orange" size="lg" icon={ChevronRight} iconPosition="right">Be part of the solution</Button>
-            </Link>
+            <Button to={ROUTES.SIGNUP} variant="orange" size="lg" icon={ChevronRight} iconPosition="right">Be part of the solution</Button>
           </div>
         </div>
       </section>
@@ -176,19 +169,15 @@ const Landing = () => {
       {/* CTA — emerald-600 bg works in both modes, no changes needed */}
       <section className="bg-emerald-600 py-20">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white">
-          <h2 className="text-3xl sm:text-4xl font-extrabold mb-4">Ready to bridge the gap?</h2>
-          <p className="text-emerald-100 text-lg mb-8 max-w-xl mx-auto">Join FoodBridge today. It's free for both restaurants and NGOs.</p>
+          <h2 className="text-3xl sm:text-4xl font-extrabold mb-4">Join FoodBridge</h2>
+          <p className="text-emerald-100 text-lg mb-8 max-w-xl mx-auto">Choose the account that fits your organization. Both are free.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link to={`${ROUTES.SIGNUP}?role=restaurant`}>
-              <Button size="lg" className="bg-emerald-700 text-white border border-emerald-500 hover:bg-emerald-800" icon={ArrowRight} iconPosition="right">
-                Sign up as Restaurant
+            <Button to={`${ROUTES.SIGNUP}?role=restaurant`} size="lg" className="bg-emerald-700 text-white border border-emerald-500 hover:bg-emerald-800" icon={ArrowRight} iconPosition="right">
+                Sign up as a restaurant
               </Button>
-            </Link>
-            <Link to={`${ROUTES.SIGNUP}?role=ngo`}>
-              <Button size="lg" className="bg-emerald-700 text-white border border-emerald-500 hover:bg-emerald-800" icon={ArrowRight} iconPosition="right">
-                Sign up as NGO
+            <Button to={`${ROUTES.SIGNUP}?role=ngo`} size="lg" className="bg-emerald-700 text-white border border-emerald-500 hover:bg-emerald-800" icon={ArrowRight} iconPosition="right">
+                Sign up as an NGO
               </Button>
-            </Link>
           </div>
           <p className="text-emerald-200 text-sm mt-6">No credit card required · Takes 2 minutes · Available in 10 Indian cities</p>
         </div>

@@ -491,6 +491,12 @@ The restaurant generates a code under Manage Listings. Show it in person at hand
 
 Keep Firebase billing disabled. Hosting, Firestore rules and indexes are the only deployment targets. No SMS, external QR service or paid scheduler is used. The scheduler prototype in `functions/` is excluded from deployment. Open clients hide expired listings on refresh and the rules reject expired claims even when no client has marked a listing expired. Free quotas can limit availability.
 
+### Quantity validation and release checks
+
+New listings, listing edits and food requests accept 0.1 to 10,000 kg or 1 to 10,000 whole packets or boxes. Changing units preserves the entered value for review. Reposting a historical donation with a fractional count requires a correction. Completed pickups and published summaries keep their original numbers. Confirm source records before correcting historical data.
+
+Deploy the quantity rules and Hosting build together. Refresh open browser tabs after release. Check both donation and request forms by switching 1.25 kg to boxes and confirming that the amount is flagged. Verify that the mobile menu reaches Impact, each public route has a descriptive title and an unknown URL offers a working link home.
+
 ### Automated checks and production release
 
 The [FoodBridge workflow](.github/workflows/foodbridge.yml) runs checks on pull requests and pushes to main. Production releases require a manual run on main with the release checkbox selected. Configure branch restrictions and reviewers on the GitHub `production` environment.
@@ -499,7 +505,7 @@ The [FoodBridge workflow](.github/workflows/foodbridge.yml) runs checks on pull 
 2. Set environment variables `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` and `VITE_FIREBASE_APP_ID` from the target web app. Maps is optional. The workflow derives `VITE_FIREBASE_PROJECT_ID` from the target. For a local release build, export `FIREBASE_PROJECT_ID` and set all six Vite fields in `.env.production.local`.
 3. Configure Google Workload Identity Federation for this repository and production environment. Set `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT` as environment variables. Grant the deployment identity access to deploy hosting, indexes and rules. Keep service account keys out of the frontend.
 4. Compare existing indexes with [firestore.indexes.json](firestore.indexes.json). Provision required indexes ahead of cutover and wait until they are ready. Complete the migration below for existing installations.
-5. Run the release workflow. It validates the web app settings, builds, deploys and checks the default Hosting URL for deep links, security headers and the entry script. Confirm a real sign-in. A failed smoke test does not roll back the release. If needed, restore the previous compatible Hosting release and rules together.
+5. Run the release workflow. It validates the web app settings, builds, deploys and checks the default Hosting URL for deep links, security and caching headers, install metadata, app icons, offline fallback and the entry script. Confirm a real sign-in. A failed smoke test does not roll back the release. If needed, restore the previous compatible Hosting release and rules together.
 
 ### Existing Firebase projects
 

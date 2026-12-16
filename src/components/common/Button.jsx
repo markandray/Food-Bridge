@@ -1,7 +1,10 @@
+import { Link } from 'react-router-dom';
+
 const cn = (...classes) => classes.filter(Boolean).join(' ');
 
 const Button = ({
   children,
+  to,
   variant = 'primary',
   size = 'md',
   type = 'button',
@@ -53,8 +56,8 @@ const Button = ({
     ].join(' '),
 
     orange: [
-      'bg-orange-500 text-white',
-      'hover:bg-orange-600',
+      'bg-orange-600 text-white',
+      'hover:bg-orange-700',
       'active:bg-orange-700',
       'disabled:bg-orange-300 disabled:cursor-not-allowed',
       'focus:ring-orange-500',
@@ -76,12 +79,12 @@ const Button = ({
   );
 
   const isDisabled = disabled || loading;
+  const Control = to && !isDisabled ? Link : 'button';
 
   return (
-    <button
-      type={type}
+    <Control
+      {...(Control === Link ? { to } : { type, disabled: isDisabled })}
       onClick={onClick}
-      disabled={isDisabled}
       className={cn(
         'inline-flex items-center justify-center gap-2',
         'rounded-lg font-medium',
@@ -97,7 +100,7 @@ const Button = ({
       {loading ? spinner : (Icon && iconPosition === 'left' && <Icon className="h-4 w-4" />)}
       {children}
       {!loading && Icon && iconPosition === 'right' && <Icon className="h-4 w-4" />}
-    </button>
+    </Control>
   );
 };
 

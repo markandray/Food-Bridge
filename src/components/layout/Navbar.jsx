@@ -128,6 +128,7 @@ const Navbar = () => {
                 <Link
                   key={to}
                   to={to}
+                  aria-current={isActive(to) ? 'page' : undefined}
                   className={cn(
                     'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                     isActive(to)
@@ -176,14 +177,10 @@ const Navbar = () => {
               </>
             ) : (
               <>
-                {/* Theme toggle visible on logged-out pages too */}
+                <Button to={ROUTES.IMPACT} variant="ghost" size="sm">Impact</Button>
                 {themeToggle}
-                <Link to={ROUTES.LOGIN}>
-                  <Button variant="ghost" size="sm">Log in</Button>
-                </Link>
-                <Link to={ROUTES.SIGNUP}>
-                  <Button variant="primary" size="sm">Sign up</Button>
-                </Link>
+                <Button to={ROUTES.LOGIN} variant="ghost" size="sm">Log in</Button>
+                <Button to={ROUTES.SIGNUP} variant="primary" size="sm">Sign up</Button>
               </>
             )}
           </div>
@@ -226,6 +223,7 @@ const Navbar = () => {
                 <Link
                   key={to}
                   to={to}
+                  aria-current={isActive(to) ? 'page' : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
                     'flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium mb-1',
@@ -249,12 +247,9 @@ const Navbar = () => {
             </>
           ) : (
             <div className="flex flex-col gap-2 pt-2">
-              <Link to={ROUTES.LOGIN} onClick={() => setMobileMenuOpen(false)}>
-                <Button variant="secondary" fullWidth>Log in</Button>
-              </Link>
-              <Link to={ROUTES.SIGNUP} onClick={() => setMobileMenuOpen(false)}>
-                <Button variant="primary" fullWidth>Sign up</Button>
-              </Link>
+              <Button to={ROUTES.IMPACT} onClick={() => setMobileMenuOpen(false)} variant="ghost" fullWidth>Impact</Button>
+              <Button to={ROUTES.LOGIN} onClick={() => setMobileMenuOpen(false)} variant="secondary" fullWidth>Log in</Button>
+              <Button to={ROUTES.SIGNUP} onClick={() => setMobileMenuOpen(false)} variant="primary" fullWidth>Sign up</Button>
             </div>
           )}
         </div>

@@ -29,6 +29,12 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.locator('input[name=email]').waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
+  assert.equal(await page.title(), 'Log in | FoodBridge');
+  await page.getByRole('button', { name: 'Toggle mobile menu' }).click();
+  const nav = page.getByRole('navigation');
+  assert.equal(await nav.locator('a button').count(), 0);
+  assert.equal(await nav.getByRole('link', { name: 'Impact' }).getAttribute('href'), '/impact');
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Skip to content' }).focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.activeElement.id === 'main-content');
@@ -61,4 +67,12 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   await page.getByRole('button', { name: 'Try again' }).click();
   await page.locator('input[name=email]').waitFor();
   assert.equal(new URL(page.url()).pathname, '/login');
+  await page.goto('/missing-page', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Page not found' }).waitFor();
+  assert.equal(await page.title(), 'Page not found | FoodBridge');
+  await page.getByRole('link', { name: 'Back to home' }).click();
+  await page.getByRole('link', { name: 'Get Started Free' }).waitFor();
+  assert.equal(await page.title(), 'Share surplus food | FoodBridge');
+  assert.equal(await page.locator('a button').count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });
