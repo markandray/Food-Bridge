@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import Button from '../common/Button';
+import PickupTour from './PickupTour';
 import Handoff from './Handoff';
 
 const roles = ['Restaurant', 'NGO', 'Admin'];
@@ -55,7 +56,8 @@ function Impact({ history, now }) {
   );
 }
 
-function Dashboard() {
+function Dashboard({ reset }) {
+  const [guided, setGuided] = useState(false);
   const [session, setSession] = useState(sampleSession);
   const [role, setRole] = useState('Restaurant');
   const [index, setIndex] = useState(0);
@@ -87,6 +89,22 @@ function Dashboard() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="w-full">Sample data only. Switch roles to try both sides of a pickup.</p>
+        <Button size="sm" variant="secondary" onClick={() => setGuided(!guided)}>
+          {guided ? 'Exit tour' : 'Start guided tour'}
+        </Button>
+        <button className="flex items-center gap-1 font-semibold underline" onClick={reset}>
+          <RotateCcw size={15} /> Reset demo
+        </button>
+      </div>
+      {guided && (
+        <PickupTour donation={listings[0]} {...{ now, verified, resolved, role, index }}
+          navigate={target => {
+            setRole(target);
+            setIndex(0);
+          }} />
+      )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Demo role">
         {roles.map(name => (
           <button key={name} aria-pressed={role === name} onClick={() => setRole(name)}
@@ -147,13 +165,7 @@ export default function DemoSession() {
   const [version, setVersion] = useState(0);
   return (
     <div className="space-y-4 text-sm text-slate-700 dark:text-slate-200">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p>Sample data only. Switch roles to try both sides of a pickup.</p>
-        <button className="flex items-center gap-1 font-semibold underline" onClick={() => setVersion(version + 1)}>
-          <RotateCcw size={15} /> Reset demo
-        </button>
-      </div>
-      <Dashboard key={version} />
+      <Dashboard key={version} reset={() => setVersion(version + 1)} />
     </div>
   );
 }

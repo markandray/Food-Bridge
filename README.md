@@ -10,7 +10,7 @@ FoodBridge helps restaurants share surplus food with local NGOs. Restaurants pos
 
 ## Explore without an account
 
-Select **Try Live Demo** on the [homepage](https://foodbridge-2026.web.app/) to follow one donation through the app.
+Select **Try Live Demo** on the [homepage](https://foodbridge-2026.web.app/) and choose **Start guided tour** for six steps through a sample pickup and an administrator review. You can exit the tour and explore freely. Starting it again picks up from your current demo progress.
 
 1. As **Restaurant**, adjust the packet count and publish the vegetable pulao.
 2. Switch to **NGO**, claim the donation, and send a sample message.
