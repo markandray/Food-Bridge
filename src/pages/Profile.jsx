@@ -1,3 +1,5 @@
+import useAuth from '../hooks/useAuth';
+import ReportButton from '../components/moderation/ReportButton';
 import useResource from '../hooks/useResource';
 import { getImpactStats } from '../services/impact.service';
 import { useParams, Link } from 'react-router-dom';
@@ -21,6 +23,7 @@ async function loadProfile(id) {
 
 const Profile = () => {
   const { id } = useParams();
+  const { currentUser, role, suspended } = useAuth();
   const { data, loading, error, refresh } = useResource(id, loadProfile, 'Could not load this profile.');
   const { profile, impact, ratings } = data ?? {};
 
@@ -144,6 +147,9 @@ const Profile = () => {
                 <Calendar className="h-3.5 w-3.5 flex-shrink-0" />
                 <span>Member since {memberSince}</span>
               </div>
+              {currentUser?.uid !== id && role !== ROLES.ADMIN && !suspended && (
+                <ReportButton key={id} kind="organization" subject={id} target={id} name={profile.name} />
+              )}
               {averageStars !== null ? (
                 <div className="flex items-center gap-2">
                   <StarRating value={displayStars} interactive={false} size={16} />

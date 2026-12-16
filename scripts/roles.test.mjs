@@ -61,7 +61,7 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
     return { page, uid };
   }
 
-  const { page: restaurant } = await signIn('restaurant', '/restaurant/dashboard');
+  const { page: restaurant, uid: kitchenId } = await signIn('restaurant', '/restaurant/dashboard');
   const { page: ngo, uid } = await signIn('ngo', '/ngo/dashboard');
   const { page: admin } = await signIn('admin', '/admin');
   await admin.locator('[name=search]').fill('ngo' + run);
@@ -122,6 +122,29 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
     pickupWindowStart: Timestamp.now(), pickupWindowEnd: new Date(future(2) + 'Z'), expiryTime: new Date(future(4) + 'Z'),
   });
   await ngo.goto('/ngo/browse-listings');
+  const reportListing = button(ngo, 'Report listing: ' + foodName);
+  await reportListing.click();
+  const report = ngo.getByRole('dialog', { name: 'Report listing' });
+  await report.getByRole('combobox').selectOption('Misleading information');
+  await report.getByRole('textbox').fill('Check the listing details ' + run);
+  await button(report, 'Submit report').click();
+  await report.waitFor({ state: 'hidden' });
+  await reportListing.click();
+  await report.getByRole('combobox').selectOption('Other');
+  await button(report, 'Submit report').click();
+  await report.getByText(/already have an open report/).waitFor();
+  await button(report, 'Cancel').click();
+  await button(admin, 'Review reports').click();
+  const queue = admin.getByRole('region', { name: 'Moderation queue' });
+  const listingReport = queue.locator('article').filter({ hasText: foodName });
+  await button(listingReport, 'Dismiss report').click();
+  const decision = admin.getByRole('dialog');
+  await decision.getByRole('combobox').selectOption('No violation found');
+  await button(decision, 'Confirm decision').click();
+  await decision.waitFor({ state: 'hidden' });
+  await button(queue, 'Dismissed').click();
+  await listingReport.getByText(/No violation found/).waitFor();
+  await button(queue, 'Open reports').click();
   const sort = ngo.getByLabel('Sort listings');
   await ngo.getByRole('heading', { name: otherName }).waitFor();
   await sort.selectOption('recommended');
@@ -260,5 +283,26 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   assert.match(pdf.suggestedFilename(), /^FoodBridge_Certificate_.*\.pdf$/);
   assert.equal(await pdf.failure(), null);
   assert.ok(pdfRequests.length > 0);
+  await ngo.goto('/profile/' + kitchenId);
+  await button(ngo, 'Report organization: restaurant' + run).click();
+  const orgReport = ngo.getByRole('dialog', { name: 'Report organization' });
+  await orgReport.getByRole('combobox').selectOption('Suspected fraud');
+  await button(orgReport, 'Submit report').click();
+  await orgReport.waitFor({ state: 'hidden' });
+  const organization = queue.locator('article').filter({ hasText: 'restaurant' + run });
+  await button(organization, 'Suspend account').click();
+  await decision.getByRole('combobox').selectOption('Suspected fraud');
+  await button(decision, 'Confirm decision').click();
+  await decision.waitFor({ state: 'hidden' });
+  const banner = restaurant.getByText(/Account suspended/);
+  await banner.waitFor();
+  await button(queue, 'Suspended').click();
+  await button(organization, 'Reinstate account').click();
+  await decision.getByRole('combobox').selectOption('Issue corrected');
+  await button(decision, 'Confirm decision').click();
+  await decision.waitFor({ state: 'hidden' });
+  await banner.waitFor({ state: 'hidden' });
+  await button(queue, 'Reinstated').click();
+  await organization.getByText(/Issue corrected/).waitFor();
   assert.deepEqual(failures, []);
 });

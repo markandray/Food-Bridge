@@ -4,7 +4,7 @@ import { ROLES, ROUTES } from '../../utils/constants';
 import Spinner from '../common/Spinner';
 
 const ProtectedRoute = ({ children, requiredRole }) => {
-  const { currentUser, role, loading, needsProfile } = useAuth();
+  const { currentUser, role, loading, needsProfile, suspended } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -32,6 +32,9 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     return <Navigate to={correctDashboard} replace />;
   }
 
+  if (suspended && [ROUTES.RESTAURANT_POST_FOOD, ROUTES.FOOD_REQUESTS].includes(location.pathname)) {
+    return <Navigate to={role === ROLES.NGO ? ROUTES.NGO_DASHBOARD : ROUTES.RESTAURANT_DASHBOARD} replace />;
+  }
   return children;
 };
 

@@ -24,7 +24,7 @@ const STATUS_OPTIONS = [
 ];
 
 const ManageListings = () => {
-  const { userProfile } = useAuth();
+  const { userProfile, suspended } = useAuth();
   const { showSuccess, showError } = useToast();
   const navigate = useNavigate();
 
@@ -168,8 +168,8 @@ const ManageListings = () => {
           role={ROLES.RESTAURANT}
           onComplete={handleComplete}
           onDelete={handleDelete}
-          onEdit={handleEdit}
-          onRepost={handleRepost}
+          onEdit={suspended ? undefined : handleEdit}
+          onRepost={suspended ? undefined : handleRepost}
           onChat={handleChat}
           actionLoading={actionLoading}
           emptyTitle="No listings yet"

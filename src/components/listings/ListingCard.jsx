@@ -1,6 +1,7 @@
 import useClock from '../../hooks/useClock';
 import { deadline } from '../../utils/deadlines';
-import { memo } from 'react';
+import { lazy, memo, Suspense, useContext } from 'react';
+import { AuthContext } from '../../context/contexts';
 import {
   MapPin,
   Clock,
@@ -32,10 +33,13 @@ import { formatDateTime, formatPickupWindow, getExpiryLabel } from '../../utils/
 import { calculateDistanceKm, formatDistance } from '../../utils/distance';
 import useToast from '../../hooks/useToast';
 
+const ReportButton = lazy(() => import('../moderation/ReportButton'));
+
 const ListingCard = memo(({
   listing, role, onClaim, onComplete, onDelete, onEdit, onRepost, onChat, loading,
   ngoLocation,
 }) => {
+  const suspended = useContext(AuthContext)?.suspended;
   const isThisLoading = loading === listing.id;
   const { showSuccess, showError } = useToast();
 
@@ -181,9 +185,9 @@ const ListingCard = memo(({
             <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
               <User className="h-3.5 w-3.5 flex-shrink-0" />
 
-              <span className="truncate">
+              <a href={`/profile/${listing.restaurantId}`} className="truncate underline underline-offset-2">
                 {listing.restaurantName}
-              </span>
+              </a>
             </div>
           )}
 
@@ -193,9 +197,9 @@ const ListingCard = memo(({
               <div className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-3 py-1.5">
                 <User className="h-3.5 w-3.5 flex-shrink-0" />
 
-                <span className="truncate text-xs font-medium">
+                <a href={`/profile/${listing.claimedBy}`} className="truncate text-xs font-medium underline">
                   Claimed by {listing.claimedByName}
-                </span>
+                </a>
               </div>
           )}
 
@@ -279,6 +283,11 @@ const ListingCard = memo(({
           </button>
         </div>
 
+        {role === ROLES.NGO && !suspended && listing.restaurantId && (
+          <Suspense fallback={null}>
+            <ReportButton kind="listing" target={listing.id} subject={listing.restaurantId} name={listing.foodName} />
+          </Suspense>
+        )}
         {/* Actions */}
         <div className="flex gap-2 mt-auto">
           {role === ROLES.NGO && isAvailable && onClaim && (
@@ -287,7 +296,7 @@ const ListingCard = memo(({
               size="sm"
               fullWidth
               loading={isThisLoading}
-              disabled={windowEnd?.closed}
+              disabled={suspended || windowEnd?.closed}
               onClick={() => onClaim(listing)}
               icon={Tag}
             >

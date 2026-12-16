@@ -1,3 +1,4 @@
+import ModerationQueue from '../../components/moderation/ModerationQueue';
 // src/pages/admin/AdminDashboard.jsx
 //
 // Admin verification panel — only accessible to users with role === 'admin'.
@@ -41,6 +42,7 @@ const AdminDashboard = () => {
   const { currentUser }        = useAuth();
   const { showSuccess } = useToast();
 
+  const [moderating, setModerating] = useState(false);
   const [ngos, setNgos]           = useState([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
@@ -99,6 +101,19 @@ const AdminDashboard = () => {
     showSuccess(updated.isVerified ? `${updated.name} has been verified.` : `Removed verification for ${updated.name}.`);
   }
 
+  if (moderating) return (
+    <div className="flex">
+      <Sidebar />
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl">
+        <div className="mb-6 flex flex-wrap justify-between items-center gap-3">
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Moderation</h1>
+          <Button variant="secondary" onClick={() => setModerating(false)}>NGO verification</Button>
+        </div>
+        <ModerationQueue adminId={currentUser.uid} />
+      </main>
+    </div>
+  );
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="flex">
@@ -130,6 +145,9 @@ const AdminDashboard = () => {
           </button>
         </div>
 
+        <div className="mb-5">
+          <Button variant="secondary" onClick={() => setModerating(true)}>Review reports</Button>
+        </div>
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <StatsCard

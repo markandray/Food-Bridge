@@ -420,6 +420,16 @@ On supported browsers, use Install app or Add to Home Screen. The production ser
 
 The mobile Chrome test uses the latest build. For a local build without production credentials, run `VITE_FIREBASE_API_KEY=demo-key VITE_FIREBASE_PROJECT_ID=demo-foodbridge VITE_FIREBASE_AUTH_DOMAIN=localhost npm run build` before `npm run test:pwa`.
 
+### Reporting and moderation
+
+NGOs can report a listing from its card. Signed-in NGOs and restaurants can report another organization from its profile. Select a reason and optionally add up to 500 characters. Reports are visible only to admins. A per-reporter lock prevents duplicate open reports for the same target. Resolving a report releases its lock so later incidents can be reported.
+
+In **Admin → Review reports**, admins can dismiss a report or suspend the reported organization. **Suspended** lists active restrictions and lets an admin reinstate an organization. The original decision, reviewer and time stay on the report after reinstatement. The reporter receives an outcome in the notification centre. Suspension and reinstatement notices go to the organization without identifying the reporter.
+
+Suspension restricts activity in FoodBridge, while sign-in and reads remain available. Firestore rules block new listings, listing edits, claims, requests, offers, reports, messages and ratings. Existing listings can remain visible, but new claims on a suspended restaurant's listings are blocked. Existing handoffs can still be completed or cancelled. Suspension does not change verification or delete data.
+
+Deploy Firestore rules before publishing the client. Each signed-in organization listens to its own suspension document. The moderation queue listens only while open and initially fetches at most 21 reports for the selected status, including one to detect another page. Rules checks, reports, decisions and notifications use the project's Firestore quota. No scheduled jobs or additional services are required.
+
 ### NGO verification reviews
 
 An admin opens Verify or Unverify, reviews the organization and up to five recent decisions, chooses a reason and confirms. The badge records a manual FoodBridge review. It does not establish legal status or food safety, and it does not change pickup permissions.

@@ -216,7 +216,11 @@ test('private reports, duplicate prevention, suspension and reinstatement', asyn
   const next = await submitReport(data);
   await decideReport(next, 'dismissed', 'Already addressed');
   const org = await (await actor('TestKitchen')).submitReport({ ...data, kind: 'organization', target: ngo.uid, subject: ngo.uid, name: ngo.name });
+  const existing = await ngo.claimListing(listingId, ngo);
   await decideReport(org, 'suspended', 'Misleading information');
+  await ngo.cancelPickup(existing, listingId, 'Transport unavailable');
+  assert.equal((await getDoc(doc(ngo.db, 'pickups', existing))).data().status, 'cancelled');
+  await denied(submitReport(data));
   await denied(ngo.claimListing(listingId, ngo));
   await decideReport(org, 'reinstated', 'Review overturned');
   assert.ok(await ngo.claimListing(listingId, ngo));

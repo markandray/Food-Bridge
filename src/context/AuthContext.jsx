@@ -1,3 +1,5 @@
+import useSubscription from '../hooks/useSubscription';
+import { subscribeSuspension } from '../services/moderation.service';
 import { AuthContext } from './contexts';
 import { useState, useEffect } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -39,9 +41,13 @@ export const AuthProvider = ({ children }) => {
     return () => unsubscribe();
   }, []);
 
+  const restrictions = useSubscription(currentUser && userProfile && userProfile.role !== 'admin' ? currentUser.uid : null,
+    subscribeSuspension, 'Could not check account restrictions. Reload to try again.');
+  const suspension = restrictions.data[0];
   const needsProfile = Boolean(currentUser && !userProfile);
 
   const value = {
+    suspended: Boolean(suspension),
     currentUser,
     userProfile,
     role:         userProfile?.role ?? null,
@@ -72,6 +78,11 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
+      {restrictions.error && <p role="alert" className="bg-amber-100 text-amber-950 p-3 text-center">{restrictions.error}</p>}
+      {suspension && <div role="alert" className="bg-rose-100 text-rose-950 p-4 text-center text-sm">
+        <strong>Account suspended · {suspension.reason}</strong>
+        <p>New activity is paused. Existing pickups can still be completed or cancelled.</p>
+      </div>}
       {children}
     </AuthContext.Provider>
   );

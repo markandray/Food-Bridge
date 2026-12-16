@@ -285,7 +285,7 @@ const DonationHistory = () => {
                       <tr key={pickup.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
                         <td className="px-6 py-4 font-medium text-slate-800 dark:text-slate-200">{pickup.foodName}</td>
                         <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{pickup.quantity} {pickup.unit}</td>
-                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{pickup.ngoName}</td>
+                        <td className="px-6 py-4 text-slate-600 dark:text-slate-400"><a className="underline" href={`/profile/${pickup.ngoId}`}>{pickup.ngoName}</a></td>
                         <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{pickup.city}</td>
                         <td className="px-6 py-4 text-slate-500 dark:text-slate-400 text-xs">{formatDateTime(pickup.completedAt || pickup.claimedAt)}</td>
                         <td className="px-6 py-4"><Badge color="blue" dot>{pickup.status}</Badge></td>
