@@ -10,6 +10,16 @@ FoodBridge helps restaurants share surplus food with local NGOs. Restaurants pos
 
 ## Explore without an account
 
+Select **Try Live Demo** on the [homepage](https://foodbridge-2026.web.app/) to follow one donation through the app.
+
+1. As **Restaurant**, adjust the packet count and publish the vegetable pulao.
+2. Switch to **NGO**, claim the donation, and send a sample message.
+3. Return to **Restaurant** to read the message and generate a six-digit pickup code.
+4. Enter the code as **NGO** to confirm collection. Compare the 7-day and 30-day totals or expand pickup history.
+5. Try **Admin** to review an NGO and resolve a sample report.
+
+The demo uses fictional data in browser memory. Closing the dialog or selecting **Reset demo** clears your changes. Demo pickups never affect public totals.
+
 Open the [impact dashboard](https://foodbridge-2026.web.app/impact), switch between food quantities and completed pickups, and compare the last 3, 6, or 12 months. Download the monthly data as a CSV to explore it further.
 
 The dashboard shows a published snapshot. It keeps kilograms, packets, and boxes separate. Meal estimates use only donations measured in kilograms.
