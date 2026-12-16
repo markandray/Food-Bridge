@@ -12,6 +12,65 @@ service cloud.firestore {
     }
     function participant(p) { return signed() && (uid() == p.restaurantId || uid() == p.ngoId); }
 
+    function report(id) { return /databases/$(database)/documents/reports/$(id); }
+    function suspension(id) { return /databases/$(database)/documents/suspensions/$(id); }
+    function active(id) { return !exists(suspension(id)); }
+    function lock(d) {
+      let key = d.kind + '_' + d.target;
+      return /databases/$(database)/documents/reportLocks/$(d.reporter)/targets/$(key);
+    }
+    match /reportLocks/{owner}/targets/{key} {
+      function matches(id) {
+        let d = getAfter(report(id)).data;
+        return d.reporter == owner && key == d.kind + '_' + d.target && d.status == 'open' && d.createdAt == request.time;
+      }
+      allow get: if signed() && uid() == owner;
+      allow create: if signed() && uid() == owner && request.resource.data.keys().hasOnly(['reportId'])
+        && matches(request.resource.data.reportId);
+      allow delete: if role('admin') && getAfter(report(resource.data.reportId)).data.reviewedAt == request.time;
+    }
+    match /reports/{id} {
+      function valid(d) {
+        let org = get(user(d.subject)).data;
+        return d.keys().hasOnly(['kind','target','subject','name','reporter','reason','details','status','createdAt'])
+          && d.reporter == uid() && d.subject != uid() && org.role in ['ngo','restaurant']
+          && d.status == 'open' && d.createdAt == request.time
+          && d.reason in ['Food safety concern','Misleading information','Abusive conduct','Suspected fraud','Other']
+          && d.details is string && d.details.size() <= 500
+          && ((d.kind == 'organization' && d.target == d.subject && d.name == org.name)
+            || (d.kind == 'listing' && get(listing(d.target)).data.restaurantId == d.subject
+              && d.name == get(listing(d.target)).data.foodName))
+          && !exists(lock(d)) && getAfter(lock(d)).data.reportId == id;
+      }
+      function resolve(d) {
+        return resource.data.status == 'open' && changed(['status','reviewedBy','reviewedAt','decision'])
+          && d.reviewedBy == uid() && d.reviewedAt == request.time && !existsAfter(lock(d))
+          && ((d.status == 'dismissed' && d.decision in ['Insufficient evidence','No violation found','Already addressed'])
+            || (d.status == 'suspended' && get(user(d.subject)).data.role in ['ngo','restaurant']
+              && d.subject != uid() && active(d.subject) && getAfter(suspension(d.subject)).data.reportId == id
+              && d.decision in ['Food safety concern','Misleading information','Abusive conduct','Suspected fraud']));
+      }
+      function restore(d) {
+        return resource.data.status == 'suspended' && d.status == 'reinstated'
+          && changed(['status','restoredBy','restoredAt','restoreReason']) && d.restoredBy == uid()
+          && d.restoredAt == request.time && d.restoreReason in ['Issue corrected','Review overturned']
+          && get(suspension(d.subject)).data.reportId == id && !existsAfter(suspension(d.subject));
+      }
+      allow create: if signed() && active(uid()) && get(user(uid())).data.role in ['restaurant','ngo'] && valid(request.resource.data);
+      allow read: if role('admin');
+      allow update: if role('admin') && (resolve(request.resource.data) || restore(request.resource.data));
+    }
+    match /suspensions/{id} {
+      function matches(d) {
+        let r = getAfter(report(d.reportId)).data;
+        return r.subject == id && r.status == 'suspended' && r.reviewedAt == request.time
+          && d == {'reportId': d.reportId, 'reason': r.decision, 'createdAt': request.time};
+      }
+      allow get: if signed() && (uid() == id || role('admin'));
+      allow create: if role('admin') && matches(request.resource.data);
+      allow delete: if role('admin') && getAfter(report(resource.data.reportId)).data.restoredAt == request.time;
+    }
+
     match /users/{id} {
       allow get: if signed() && (uid() == id || role('admin'));
       allow list: if role('admin') && resource.data.role == 'ngo';
@@ -77,7 +136,7 @@ service cloud.firestore {
       function claim(d) {
         let ref = pickup(d.activePickupId);
         let p = getAfter(ref).data;
-        return role('ngo') && resource.data.expiryTime > request.time
+        return role('ngo') && active(uid()) && active(resource.data.restaurantId) && resource.data.expiryTime > request.time
           && (resource.data.get('pickupWindowEnd', null) == null || resource.data.pickupWindowEnd > request.time)
           && d.status == 'claimed' && d.claimedBy == uid() && d.claimedAt == request.time
           && d.claimedByName == get(user(uid())).data.name
@@ -100,7 +159,7 @@ service cloud.firestore {
           && d.unit in ['kg','boxes','packets'] && float(d.quantity) >= 0.1 && float(d.quantity) <= 10000;
       }
       allow read: if signed();
-      allow create: if role('restaurant') && request.resource.data.restaurantId == uid()
+      allow create: if role('restaurant') && active(uid()) && request.resource.data.restaurantId == uid()
         && request.resource.data.restaurantName == get(user(uid())).data.name
         && request.resource.data.listingId == id && request.resource.data.status == 'available'
         && request.resource.data.createdAt == request.time && valid(request.resource.data)
@@ -109,7 +168,7 @@ service cloud.firestore {
       allow update: if signed() && (
         (resource.data.status == 'available' && (
           (request.resource.data.status == 'expired' && resource.data.expiryTime <= request.time && changed(['status']))
-          || (resource.data.restaurantId == uid() && role('restaurant') && valid(request.resource.data)
+          || (resource.data.restaurantId == uid() && role('restaurant') && active(uid()) && valid(request.resource.data)
             && request.resource.data.updatedAt == request.time
             && changed(['foodName','quantity','unit','description','tags','city','photoURL','pickupAddress',
               'expiryTime','location','pickupWindowStart','pickupWindowEnd','updatedAt']))
@@ -169,7 +228,7 @@ service cloud.firestore {
           let p = getAfter(pickup(id)).data;
           return participant(p) && m.createdAt == request.time && m.text is string && m.text.size() > 0
             && (m.isSystem == false
-              ? m.senderId == uid() && m.senderRole == (uid() == p.ngoId ? 'ngo' : 'restaurant')
+              ? active(uid()) && m.senderId == uid() && m.senderRole == (uid() == p.ngoId ? 'ngo' : 'restaurant')
                 && m.senderName == get(user(uid())).data.name && p.status == 'claimed'
               : m.isSystem == true && m.senderId == null && m.senderName == 'System'
                 && mid == p.status && m.text == {'claimed':'Pickup claimed.', 'cancelled':'Pickup cancelled.',
@@ -204,7 +263,7 @@ service cloud.firestore {
       }
       allow read: if signed() && (resource.data.ngoId == uid()
         || (role('restaurant') && resource.data.city == get(user(uid())).data.city));
-      allow create: if signed() && validRequest(request.resource.data);
+      allow create: if signed() && active(uid()) && validRequest(request.resource.data);
       allow update: if signed() && resource.data.ngoId == uid() && resource.data.status == 'open'
         && request.resource.data.closedAt == request.time
         && ((request.resource.data.status == 'closed' && changed(['status','closedAt']))
@@ -222,7 +281,7 @@ service cloud.firestore {
         }
         allow get: if signed() && (restaurant == uid() || need().ngoId == uid());
         allow list: if signed() && need().ngoId == uid();
-        allow create, update: if role('restaurant') && restaurant == uid() && open()
+        allow create, update: if role('restaurant') && restaurant == uid() && open() && active(uid()) && active(need().ngoId)
           && get(user(uid())).data.city == need().city && validOffer(request.resource.data);
         allow delete: if signed() && restaurant == uid() && open();
       }
@@ -265,9 +324,22 @@ service cloud.firestore {
           && d.stars is int && d.stars >= 1 && d.stars <= 5 && d.createdAt == request.time;
       }
       allow read: if signed();
-      allow create: if signed() && rating(request.resource.data);
+      allow create: if signed() && active(uid()) && rating(request.resource.data);
     }
     match /notifications/{id} {
+      function moderationNotice(d) {
+        let r = getAfter(report(d.reportId)).data;
+        return role('admin') && id == d.type + '_' + d.reportId
+          && d.keys().hasOnly(['userId','type','message','reportId','createdAt','isRead'])
+          && d.createdAt == request.time && d.isRead == false
+          && ((d.type == 'report_reviewed' && r.reviewedAt == request.time && d.userId == r.reporter
+              && d.message == 'An admin reviewed your report about ' + r.name + '. ' +
+                (r.status == 'suspended' ? 'Action was taken.' : r.decision + '.'))
+            || (d.type == 'account_suspended' && r.status == 'suspended' && r.reviewedAt == request.time
+              && d.userId == r.subject && d.message == 'Your account has been suspended. ' + r.decision + '.')
+            || (d.type == 'account_restored' && r.restoredAt == request.time && d.userId == r.subject
+              && d.message == 'Your account has been reinstated. ' + r.restoreReason + '.'));
+      }
       function validCancellation(d) {
         let p = getAfter(pickup(d.pickupId)).data;
         return id == 'cancel_' + d.pickupId && uid() == p.ngoId && d.userId == p.restaurantId
@@ -279,13 +351,14 @@ service cloud.firestore {
         let p = get(pickup(d.pickupId)).data;
         return participant(p) && d.userId in [p.restaurantId,p.ngoId] && d.listingId == p.listingId
           && d.createdAt == request.time && d.isRead == false && d.message is string
-          && ((d.type == 'new_message' && d.userId != uid() && p.status == 'claimed'
+          && ((d.type == 'new_message' && active(uid()) && d.userId != uid() && p.status == 'claimed'
                 && id == 'chat_' + d.pickupId + '_' + d.userId)
             || (d.type == 'listing_claimed' && uid() == p.ngoId && d.userId == p.restaurantId && p.status == 'claimed')
             || (d.type == 'pickup_complete' && p.status == 'completed'));
       }
       allow read, delete: if signed() && resource.data.userId == uid();
-      allow create: if signed() && (request.resource.data.type == 'pickup_cancelled'
+      allow create: if signed() && (request.resource.data.type in ['report_reviewed','account_suspended','account_restored']
+        ? moderationNotice(request.resource.data) : request.resource.data.type == 'pickup_cancelled'
         ? validCancellation(request.resource.data) : validAlert(request.resource.data));
       allow update: if signed() && ((resource.data.userId == uid() && changed(['isRead']) && request.resource.data.isRead == true)
         || (resource.data.type == 'new_message' && changed(['message','isRead','createdAt']) && validAlert(request.resource.data)));

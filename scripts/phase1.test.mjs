@@ -173,3 +173,51 @@ test('admin verification keeps the directory in sync and cannot grant roles', as
   assert.equal((await getDoc(doc(ngo.db, 'users', ngo.uid))).data().reviewReason, 'Registration needs renewal');
   assert.equal((await getDoc(doc(ngo.db, 'profiles', ngo.uid))).data().isVerified, false);
 });
+
+test('private reports, duplicate prevention, suspension and reinstatement', async t => {
+  const { initializeApp: init, deleteApp: remove } = await import('firebase-admin/app');
+  const { getFirestore: firestore } = await import('firebase-admin/firestore');
+  const seed = init({ projectId }, 'moderation');
+  const admin = await client('Reviewer', 'ngo');
+  const ngo = await client('Reporter', 'ngo');
+  const kitchen = await client('TestKitchen', 'restaurant');
+  t.after(() => Promise.all([remove(seed), ...[admin, ngo, kitchen].map(actor => deleteApp(actor.app))]));
+  await firestore(seed).doc('users/' + admin.uid).set({ uid: admin.uid, role: 'admin' });
+  const actor = name => import('../src/services/moderation.service.js?actor=' + name);
+  const { submitReport } = await actor('Reporter');
+  const { decideReport } = await actor('Reviewer');
+  const future = new Date(Date.now() + 3600000);
+  const food = { restaurantId: kitchen.uid, restaurantName: kitchen.name, foodName: 'Rice', city: 'Delhi',
+    quantity: '2', unit: 'kg', pickupAddress: 'Private', expiryTime: future,
+    pickupWindowStart: new Date(), pickupWindowEnd: future };
+  const listingId = await kitchen.createListing(food);
+  const data = { kind: 'listing', name: 'Rice', target: listingId, subject: kitchen.uid,
+    reason: 'Food safety concern', details: 'Test report' };
+  await denied(submitReport({ ...data, subject: ngo.uid }));
+  await denied(submitReport({ ...data, name: 'Fabricated' }));
+  const id = await submitReport(data);
+  await assert.rejects(submitReport(data), /already have an open report/);
+  await denied(getDoc(doc(kitchen.db, 'reports', id)));
+  await denied(getDocs(collection(ngo.db, 'reports')));
+  await denied((await actor('Reporter')).decideReport(id, 'suspended', data.reason));
+  await denied(setDoc(doc(ngo.db, 'suspensions', kitchen.uid), { reportId: id }));
+  await decideReport(id, 'suspended', data.reason);
+  await denied(kitchen.createListing(food));
+  await denied(ngo.claimListing(listingId, ngo));
+  await denied(updateDoc(doc(kitchen.db, 'users', kitchen.uid), { role: 'admin' }));
+  assert.equal((await getDoc(doc(kitchen.db, 'notifications', 'account_suspended_' + id))).data().userId, kitchen.uid);
+  assert.equal((await getDoc(doc(ngo.db, 'notifications', 'report_reviewed_' + id))).data().userId, ngo.uid);
+  await assert.rejects(decideReport(id, 'dismissed', 'No violation found'), /already changed/);
+  await decideReport(id, 'reinstated', 'Issue corrected');
+  const result = (await getDoc(doc(admin.db, 'reports', id))).data();
+  assert.equal(result.decision, data.reason);
+  assert.equal(result.restoreReason, 'Issue corrected');
+  await denied(updateDoc(doc(admin.db, 'reports', id), { decision: 'Other' }));
+  const next = await submitReport(data);
+  await decideReport(next, 'dismissed', 'Already addressed');
+  const org = await (await actor('TestKitchen')).submitReport({ ...data, kind: 'organization', target: ngo.uid, subject: ngo.uid, name: ngo.name });
+  await decideReport(org, 'suspended', 'Misleading information');
+  await denied(ngo.claimListing(listingId, ngo));
+  await decideReport(org, 'reinstated', 'Review overturned');
+  assert.ok(await ngo.claimListing(listingId, ngo));
+});
