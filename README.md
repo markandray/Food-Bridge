@@ -420,6 +420,21 @@ On supported browsers, use Install app or Add to Home Screen. The production ser
 
 The mobile Chrome test uses the latest build. For a local build without production credentials, run `VITE_FIREBASE_API_KEY=demo-key VITE_FIREBASE_PROJECT_ID=demo-foodbridge VITE_FIREBASE_AUTH_DOMAIN=localhost npm run build` before `npm run test:pwa`.
 
+### Community impact and private trends
+
+The homepage and `/impact` each fetch one dated summary from `publicImpact/community`. Guests can read that document only within the impact collection. Apps cannot list or publish community summaries. The NGO dashboard derives its own monthly chart from its existing pickup subscription. The charts support 3, 6 and 12 calendar months, including the current partial month in Indian Standard Time. Download CSV exports the selected months across all measures.
+
+Use a trusted workstation with Firebase Admin Application Default Credentials and the scripts dependencies installed. Preview the target project before publishing.
+
+```sh
+node scripts/community-impact.mjs PROJECT_ID
+node scripts/community-impact.mjs PROJECT_ID --apply
+```
+
+The preview prints aggregate values and the number of excluded records. The apply command recomputes the snapshot and replaces just the summary document. Publish the first summary and deploy the read rule before releasing Hosting. Without a published summary the site displays a first-report message. Repeat the command to refresh the public figures. There is no scheduled job. Each run reads the completed pickups, so check read quota before refreshing large datasets.
+
+Completed pickups with valid dates, positive quantities and supported units count once. Restaurant and NGO totals count distinct participating IDs. Only aggregate numbers, month labels and the report timestamp leave the publisher. Meals are estimated at 2.5 per kg rounded down per pickup. Boxes and packets are counted separately. This report does not infer historical pickups from legacy account counters.
+
 ### Reporting and moderation
 
 NGOs can report a listing from its card. Signed-in NGOs and restaurants can report another organization from its profile. Select a reason and optionally add up to 500 characters. Reports are visible only to admins. A per-reporter lock prevents duplicate open reports for the same target. Resolving a report releases its lock so later incidents can be reported.

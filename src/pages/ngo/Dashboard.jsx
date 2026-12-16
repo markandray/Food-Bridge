@@ -1,3 +1,5 @@
+import MonthlyImpact from '../../components/dashboard/MonthlyImpact';
+import { summarizeImpact } from '../../utils/communityImpact';
 import useSubscription from '../../hooks/useSubscription';
 import { subscribeVerification } from '../../services/admin.service';
 import { formatDateTime } from '../../utils/dateHelpers';
@@ -25,12 +27,7 @@ const NgoDashboard = () => {
     userProfile?.uid, ROLES.NGO
   );
 
-  const derivedImpact = useMemo(() => {
-    const totalKg      = completedPickups.reduce((sum, p) => p.unit?.toLowerCase() === 'kg'      ? sum + Number(p.quantity || 0) : sum, 0);
-    const totalPackets = completedPickups.reduce((sum, p) => p.unit?.toLowerCase() === 'packets' ? sum + Number(p.quantity || 0) : sum, 0);
-    const totalBoxes   = completedPickups.reduce((sum, p) => p.unit?.toLowerCase() === 'boxes'   ? sum + Number(p.quantity || 0) : sum, 0);
-    return { completedCount: completedPickups.length, totalKg: totalKg.toFixed(1), totalPackets, totalBoxes, totalClaims: pickups.length };
-  }, [completedPickups, pickups]);
+  const impact = useMemo(() => summarizeImpact(completedPickups), [completedPickups]);
 
   const activityItems = useMemo(() => {
     return pickups
@@ -106,19 +103,21 @@ const NgoDashboard = () => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <StatsCard title="Available Now"      value={availableListings.length}    icon={Search}      color="emerald" loading={listingsLoading} subtitle={`In ${userProfile?.city}`} />
           <StatsCard title="Active Pickups"     value={activePickups.length}        icon={Clock}       color="amber"   loading={pickupsLoading} subtitle="Claimed by you" />
-          <StatsCard title="Completed Pickups"  value={derivedImpact.completedCount}icon={CheckCircle} color="blue"    loading={pickupsLoading} subtitle="All time" />
+          <StatsCard title="Completed Pickups"  value={impact.total.pickups}icon={CheckCircle} color="blue"    loading={pickupsLoading} subtitle="All time" />
         </div>
 
         {/* Impact */}
         <div className="mb-8">
-          <h2 className="text-xl font-bold text-slate-800 mb-4">Your Impact 💚</h2>
+          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4">Your Impact 💚</h2>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <StatsCard value={`${derivedImpact.totalKg} kg`} icon={Package} color="purple" loading={pickupsLoading} subtitle="Weight collected" />
-            <ImpactCounter value={derivedImpact.totalPackets} label="Packets Collected" color="orange" icon={Package}      loading={pickupsLoading} />
-            <ImpactCounter value={derivedImpact.totalBoxes}   label="Boxes Collected"   color="purple" icon={Archive}      loading={pickupsLoading} />
-            <ImpactCounter value={derivedImpact.totalClaims}  label="Total Claims"      color="emerald"icon={Leaf}         loading={pickupsLoading} />
+            <StatsCard value={`${impact.total.kg} kg`} icon={Package} color="purple" loading={pickupsLoading} subtitle="Weight collected" />
+            <ImpactCounter value={impact.total.packets} label="Packets Collected" color="orange" icon={Package}      loading={pickupsLoading} />
+            <ImpactCounter value={impact.total.boxes}   label="Boxes Collected"   color="purple" icon={Archive}      loading={pickupsLoading} />
+            <ImpactCounter value={pickups.length}  label="Total Claims"      color="emerald"icon={Leaf}         loading={pickupsLoading} />
           </div>
         </div>
+
+        {!pickupsLoading && impact.total.pickups > 0 && <MonthlyImpact months={impact.months} scope="ngo" />}
 
         {/* Active pickup alert */}
         {activePickups.length > 0 && (

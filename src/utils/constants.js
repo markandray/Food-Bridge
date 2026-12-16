@@ -93,6 +93,7 @@ export const CITIES = [
 
 export const ROUTES = {
   HOME: '/',
+  IMPACT: '/impact',
   FOOD_REQUESTS: '/requests',
   LOGIN: '/login',
   SIGNUP: '/signup',

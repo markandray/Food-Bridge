@@ -26,3 +26,8 @@ export const getImpactStats = async (userId) => {
     ...impactSnap.data(),
   };
 };
+
+export async function getCommunityImpact() {
+  const snapshot = await getDoc(doc(db, 'publicImpact', 'community'));
+  return snapshot.exists() ? snapshot.data() : null;
+}

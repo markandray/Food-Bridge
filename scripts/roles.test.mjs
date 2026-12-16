@@ -1,3 +1,5 @@
+import { refreshImpact } from './community-impact.mjs';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -259,6 +261,37 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   for (const page of [ngo, restaurant]) {
     await page.getByRole('button', { name: /^Notifications(, [0-9]+ unread)?$/ }).waitFor();
   }
+  await ngo.goto('/ngo/dashboard');
+  const ownImpact = ngo.getByRole('region', { name: 'Monthly impact' });
+  await ownImpact.getByLabel('Impact metric').selectOption('kg');
+  assert.equal(await ownImpact.locator('li strong').last().innerText(), '4');
+
+  // A signed-out visitor sees only the published rollup, never the pickup names.
+  const guest = await browser.newPage({ baseURL, viewport: { width: 375, height: 812 } });
+  guest.setDefaultTimeout(12000);
+  await db.doc('publicImpact/community').delete();
+  await guest.goto('/impact', { waitUntil: 'domcontentloaded' });
+  await guest.getByText(/after the first impact report/).waitFor();
+  const { summary } = await refreshImpact(db, true);
+  await guest.goto('/', { waitUntil: 'domcontentloaded' });
+  await guest.getByText('Completed pickups', { exact: true }).waitFor();
+  await guest.getByRole('link', { name: 'Explore impact' }).click();
+  await guest.waitForURL(baseURL + '/impact');
+  const chart = guest.getByRole('region', { name: 'Monthly impact' });
+  await chart.getByLabel('Impact metric').selectOption('meals');
+  await button(chart, '12 months').click();
+  assert.equal(await chart.locator('li').count(), 12);
+  assert.equal(await chart.locator('li strong').last().innerText(), summary.months.at(-1).meals.toLocaleString('en-IN'));
+  assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.ok(!(await guest.locator('body').innerText()).includes(run));
+  await button(chart, '3 months').click();
+  const csvEvent = guest.waitForEvent('download');
+  await button(chart, 'Download CSV').click();
+  const csv = await csvEvent;
+  const contents = await readFile(await csv.path(), 'utf8');
+  assert.equal(contents.trim().split('\n').length, 4);
+  assert.ok(!contents.includes(run));
+  await guest.close();
   await ngo.goto('/ngo/pickup-history');
   await ngo.getByText(foodName, { exact: true }).first().waitFor();
   assert.equal((await db.doc('impact/' + uid).get()).get('completedCount'), 1);

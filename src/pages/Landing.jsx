@@ -1,19 +1,13 @@
+import CommunitySummary from '../components/dashboard/CommunitySummary';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Utensils, Users, ArrowRight, Leaf, Clock,
-  MapPin, Shield, TrendingUp, ChevronRight, Star, Heart
+  ArrowRight, Leaf, Clock,
+  MapPin, Shield, TrendingUp, ChevronRight, Star
 } from 'lucide-react';
 import Button from '../components/common/Button';
 import { ROUTES } from '../utils/constants';
 import useAuth from '../hooks/useAuth';
-
-const STATS = [
-  { value: '50,000+', label: 'kg Food Saved',   icon: Leaf,    color: 'text-emerald-600' },
-  { value: '1,200+',  label: 'Restaurants',      icon: Utensils,color: 'text-orange-500'  },
-  { value: '340+',    label: 'NGO Partners',      icon: Users,   color: 'text-blue-500'    },
-  { value: '1.25L+',  label: 'Meals Served',      icon: Heart,   color: 'text-red-500'     },
-];
 
 const HOW_IT_WORKS_RESTAURANT = [
   { step: '01', title: 'Sign up as a Restaurant',  description: 'Create your account and set up your restaurant profile in under 2 minutes.'                     },
@@ -32,19 +26,11 @@ const HOW_IT_WORKS_NGO = [
 const FEATURES = [
   { icon: Clock,     title: 'Real-time listings',  description: 'Food listings appear the moment a restaurant posts them. No delays, no refresh needed.'           },
   { icon: MapPin,    title: 'City-based matching',  description: 'NGOs only see listings from restaurants in their city — no wasted trips.'                        },
-  { icon: Shield,    title: 'Verified accounts',    description: 'Every restaurant and NGO goes through our signup verification flow.'                             },
-  { icon: TrendingUp,title: 'Impact tracking',      description: 'Both sides see their cumulative impact — kg donated, meals served, pickups completed.'           },
+  { icon: Shield,    title: 'NGO verification',     description: 'Look for the verified badge on NGO profiles reviewed by FoodBridge admins.'                             },
+  { icon: TrendingUp,title: 'Impact tracking',      description: 'Both sides see their cumulative impact — kilograms collected, estimated meals and completed pickups.'           },
 ];
 
 // Sub-components — each needs dark classes since they render on light sections
-const StatCard = ({ value, label, icon: Icon, color }) => (
-  <div className="flex flex-col items-center p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700">
-    <Icon className={`h-8 w-8 mb-3 ${color}`} />
-    <p className="text-3xl font-extrabold text-slate-900 dark:text-slate-100">{value}</p>
-    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{label}</p>
-  </div>
-);
-
 const StepCard = ({ step, title, description }) => (
   <div className="flex gap-4">
     <div className="flex-shrink-0 w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 font-bold text-sm flex items-center justify-center">
@@ -106,23 +92,13 @@ const Landing = () => {
                 </Button>
               </a>
             </div>
-            <div className="mt-10 flex items-center gap-2 text-emerald-300 text-sm">
-              <div className="flex -space-x-2">
-                {['🍽', '🥗', '🍱', '🤝'].map((emoji, i) => (
-                  <div key={i} className="w-8 h-8 rounded-full bg-emerald-700 border-2 border-emerald-900 flex items-center justify-center text-sm">{emoji}</div>
-                ))}
-              </div>
-              <span>Join 1,500+ restaurants and NGOs already on FoodBridge</span>
-            </div>
           </div>
         </div>
       </section>
 
       {/* STATS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {STATS.map((stat) => <StatCard key={stat.label} {...stat} />)}
-        </div>
+        <CommunitySummary />
       </section>
 
       {/* HOW IT WORKS */}
@@ -185,23 +161,11 @@ const Landing = () => {
               THE PROBLEM WE'RE SOLVING
             </div>
             <h2 className="text-3xl sm:text-4xl font-extrabold mb-6 leading-tight">
-              40% of food in India is <span className="text-orange-400">wasted</span> before it ever reaches a plate.
+              Good food has a short <span className="text-orange-400">pickup window.</span>
             </h2>
             <p className="text-slate-300 text-lg leading-relaxed mb-8">
-              India wastes approximately 68.8 million tonnes of food every year — while 189 million people go hungry. Most of this waste happens at the last mile: restaurants with unsold cooked food, no easy way to donate it, and NGOs with no visibility into what's available nearby.
+              Restaurants can share what is available and when it needs to be collected. NGOs can match donations to local needs and confirm the handoff with a pickup code.
             </p>
-            <div className="grid sm:grid-cols-3 gap-6 mb-10">
-              {[
-                { value: '68.8M', label: 'tonnes food wasted per year in India' },
-                { value: '189M',  label: 'people facing hunger in India'         },
-                { value: '40%',   label: 'of restaurant food goes to waste daily'},
-              ].map((item) => (
-                <div key={item.label} className="border border-slate-700 rounded-xl p-4">
-                  <p className="text-2xl font-extrabold text-orange-400 mb-1">{item.value}</p>
-                  <p className="text-slate-400 text-sm">{item.label}</p>
-                </div>
-              ))}
-            </div>
             <Link to={ROUTES.SIGNUP}>
               <Button variant="orange" size="lg" icon={ChevronRight} iconPosition="right">Be part of the solution</Button>
             </Link>

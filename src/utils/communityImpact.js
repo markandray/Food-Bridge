@@ -4,7 +4,7 @@ const indiaOffset = 330 * 60000;
 const monthKey = ms => new Date(ms + indiaOffset).toISOString().slice(0, 7);
 const totals = () => ({ pickups: 0, kg: 0, packets: 0, boxes: 0, meals: 0 });
 
-export function summarizeImpact(pickups, asOf) {
+export function summarizeImpact(pickups, asOf = Date.now()) {
   const total = totals();
   const restaurants = new Set();
   const ngos = new Set();

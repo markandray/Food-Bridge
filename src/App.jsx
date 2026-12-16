@@ -17,6 +17,7 @@ import useScrollRestoration      from './hooks/useScrollRestoration';
 import { ROLES, ROUTES }         from './utils/constants';
 
 const FoodRequests = lazy(() => import('./pages/FoodRequests'));
+const Impact = lazy(() => import('./pages/Impact'));
 const Landing             = lazy(() => import('./pages/Landing'));
 const PublicListing       = lazy(() => import('./pages/PublicListing'));
 const Login               = lazy(() => import('./pages/Login'));
@@ -69,6 +70,7 @@ const router = createBrowserRouter([
     element: <AppLayout />,
     errorElement: <ErrorBoundary routeFailure />,
     children: [
+      { path: ROUTES.IMPACT, element: <Impact /> },
       { path: ROUTES.HOME,   element: <Landing /> },
       { path: ROUTES.LOGIN,  element: <Login />   },
       { path: ROUTES.SIGNUP, element: <Signup />  },

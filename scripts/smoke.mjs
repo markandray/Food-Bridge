@@ -13,7 +13,7 @@ const index = await read('/');
 const html = await index.text();
 assert.match(html, /id="root"/);
 assert.equal(index.headers.get('x-content-type-options'), 'nosniff');
-for (const path of ['/login', '/admin', '/ngo/dashboard', '/restaurant/dashboard', '/listing/demo']) {
+for (const path of ['/login', '/impact', '/admin', '/ngo/dashboard', '/restaurant/dashboard', '/listing/demo']) {
   assert.equal(await (await read(path)).text(), html, 'Missing SPA fallback at ' + path);
 }
 const entry = html.match(/<script[^>]+src="([^"]+\.js)"/)?.[1];

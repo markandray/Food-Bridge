@@ -17,8 +17,9 @@ const Footer = () => {
             Built with <Heart className="h-3.5 w-3.5 text-red-400 fill-red-400" /> to reduce food waste
           </p>
 
-          <div className="flex items-center gap-4 text-sm text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap justify-center items-center gap-4 text-sm text-slate-500 dark:text-slate-400">
             <Link to={ROUTES.HOME}   className="hover:text-slate-800 dark:hover:text-slate-100 transition-colors">Home</Link>
+            <Link to={ROUTES.IMPACT} className="hover:text-slate-800 dark:hover:text-slate-100 transition-colors">Impact</Link>
             <Link to={ROUTES.SIGNUP} className="hover:text-slate-800 dark:hover:text-slate-100 transition-colors">Sign up</Link>
             <Link to={ROUTES.LOGIN}  className="hover:text-slate-800 dark:hover:text-slate-100 transition-colors">Log in</Link>
           </div>
