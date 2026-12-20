@@ -153,7 +153,7 @@ const Navbar = () => {
                     ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300'
                     : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
                 )}>
-                  {role === ROLES.RESTAURANT ? '🍽 Restaurant' : '🤝 NGO'}
+                  {role === ROLES.ADMIN ? 'Admin' : role === ROLES.RESTAURANT ? 'Restaurant' : role === ROLES.NGO ? 'NGO' : 'Member'}
                 </span>
 
                 <span className="max-w-36 truncate text-sm text-slate-600 dark:text-slate-300 font-medium">

@@ -31,9 +31,9 @@ export default function MonthlyImpact({ months, scope }) {
           className="max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium dark:border-slate-600 dark:bg-slate-800">
           {Object.entries(metrics).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
         </select>
-        <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+        <div className="flex flex-wrap rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
           {[3, 6, 12].map(value => <button key={value} aria-pressed={period === value} onClick={() => setPeriod(value)}
-            className="rounded-lg px-3 py-2 text-xs font-semibold aria-pressed:bg-emerald-700 aria-pressed:text-white">
+            className="rounded-lg px-2 sm:px-3 py-2 text-xs font-semibold aria-pressed:bg-emerald-700 aria-pressed:text-white">
             {value} months
           </button>)}
         </div>
@@ -46,10 +46,10 @@ export default function MonthlyImpact({ months, scope }) {
         {rows.map(row => (
           <li key={row.month} className="flex items-center gap-3 text-sm tabular-nums">
             <span className="w-20 shrink-0">{label(row.month)}</span>
-            <div aria-hidden="true" className="h-3 flex-1 rounded-full bg-slate-100 dark:bg-slate-700">
-              <div className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style={{ width: 100 * row[metric] / max + '%' }} />
+            <div aria-hidden="true" className="h-3.5 flex-1 rounded-full bg-slate-100 dark:bg-slate-700">
+              <div className="h-full rounded-full bg-linear-to-r from-teal-600 to-emerald-500 dark:from-teal-400 dark:to-emerald-300 motion-safe:transition-[width] motion-safe:duration-300" style={{ width: 100 * row[metric] / max + '%' }} />
             </div>
-            <strong className="min-w-12 text-right">{formatter.format(row[metric])}</strong>
+            <strong className="min-w-12 text-right text-emerald-800 dark:text-emerald-300">{formatter.format(row[metric])}</strong>
           </li>
         ))}
       </ol>

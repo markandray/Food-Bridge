@@ -1,3 +1,4 @@
+import DashboardHeader from '../../components/dashboard/DashboardHeader';
 import MonthlyImpact from '../../components/dashboard/MonthlyImpact';
 import { summarizeImpact } from '../../utils/communityImpact';
 import useSubscription from '../../hooks/useSubscription';
@@ -43,21 +44,40 @@ const NgoDashboard = () => {
   };
 
   return (
-    <div className="flex">
+    <div className="flex min-h-screen dark:bg-slate-950">
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
 
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-emerald-600">
-            {getGreeting()}, {userProfile?.name?.split(' ')[0]} 👋
-          </h1>
-          <p className="text-slate-600 text-base mt-2">
-            {availableListings.length > 0
-              ? `${availableListings.length} food listing${availableListings.length > 1 ? 's' : ''} available in ${userProfile?.city} right now.`
-              : `No food available in ${userProfile?.city} right now. Check back soon.`}
-          </p>
-        </div>
+        <DashboardHeader
+          area="NGO dashboard"
+          title={`${getGreeting()}, ${userProfile?.name?.split(' ')[0] || 'there'}`}
+          description={listingsLoading ? 'Checking local availability…' : `${availableListings.length} available in ${userProfile?.city}. Browse donations or manage pickups.`}
+        >
+          <Link
+            to={ROUTES.NGO_BROWSE_LISTINGS}
+            className="bg-orange-300 text-emerald-950 hover:bg-orange-200"
+          >
+            <Search className="h-4 w-4" />
+            Browse Listings
+            {availableListings.length > 0 && (
+              <span className="bg-white text-emerald-700 text-xs font-bold px-1.5 py-0.5 rounded-full">
+                {availableListings.length}
+              </span>
+            )}
+          </Link>
+          <Link
+            to={ROUTES.NGO_CLAIMED_PICKUPS}
+            className="border border-white/50 hover:bg-white/10"
+          >
+            <Package className="h-4 w-4" />
+            My Pickups
+            {activePickups.length > 0 && (
+              <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-bold px-1.5 py-0.5 rounded-full">
+                {activePickups.length}
+              </span>
+            )}
+          </Link>
+        </DashboardHeader>
 
         {verification.error && <p role="alert">{verification.error}</p>}
         {decision && (
@@ -70,54 +90,6 @@ const NgoDashboard = () => {
               : 'You can continue to browse donations and coordinate pickups without a badge.'}</p>
           </section>
         )}
-
-        {/* Quick actions */}
-        <div className="flex flex-wrap gap-3 mb-8">
-          <Link
-            to={ROUTES.NGO_BROWSE_LISTINGS}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 dark:bg-emerald-500 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors"
-          >
-            <Search className="h-4 w-4" />
-            Browse Listings
-            {availableListings.length > 0 && (
-              <span className="bg-white text-emerald-700 text-xs font-bold px-1.5 py-0.5 rounded-full">
-                {availableListings.length}
-              </span>
-            )}
-          </Link>
-          <Link
-            to={ROUTES.NGO_CLAIMED_PICKUPS}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-          >
-            <Package className="h-4 w-4" />
-            My Pickups
-            {activePickups.length > 0 && (
-              <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-bold px-1.5 py-0.5 rounded-full">
-                {activePickups.length}
-              </span>
-            )}
-          </Link>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <StatsCard title="Available Now"      value={availableListings.length}    icon={Search}      color="emerald" loading={listingsLoading} subtitle={`In ${userProfile?.city}`} />
-          <StatsCard title="Active Pickups"     value={activePickups.length}        icon={Clock}       color="amber"   loading={pickupsLoading} subtitle="Claimed by you" />
-          <StatsCard title="Completed Pickups"  value={impact.total.pickups}icon={CheckCircle} color="blue"    loading={pickupsLoading} subtitle="All time" />
-        </div>
-
-        {/* Impact */}
-        <div className="mb-8">
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4">Your Impact 💚</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <StatsCard value={`${impact.total.kg} kg`} icon={Package} color="purple" loading={pickupsLoading} subtitle="Weight collected" />
-            <ImpactCounter value={impact.total.packets} label="Packets Collected" color="orange" icon={Package}      loading={pickupsLoading} />
-            <ImpactCounter value={impact.total.boxes}   label="Boxes Collected"   color="purple" icon={Archive}      loading={pickupsLoading} />
-            <ImpactCounter value={pickups.length}  label="Total Claims"      color="emerald"icon={Leaf}         loading={pickupsLoading} />
-          </div>
-        </div>
-
-        {!pickupsLoading && impact.total.pickups > 0 && <MonthlyImpact months={impact.months} scope="ngo" />}
 
         {/* Active pickup alert */}
         {activePickups.length > 0 && (
@@ -139,6 +111,26 @@ const NgoDashboard = () => {
           </div>
         )}
 
+        {/* Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <StatsCard title="Available Now"      value={availableListings.length}    icon={Search}      color="emerald" loading={listingsLoading} subtitle={`In ${userProfile?.city}`} />
+          <StatsCard title="Active Pickups"     value={activePickups.length}        icon={Clock}       color="amber"   loading={pickupsLoading} subtitle="Claimed by you" />
+          <StatsCard title="Completed Pickups"  value={impact.total.pickups} icon={CheckCircle} color="blue"    loading={pickupsLoading} subtitle="All time" />
+          <StatsCard title="Total Claims" value={pickups.length} icon={Package} color="purple" loading={pickupsLoading} subtitle="All time" />
+        </div>
+
+        {/* Impact */}
+        <div className="mb-8">
+          <h2 className="mb-3 text-lg font-bold tracking-tight text-slate-900 dark:text-white">Your impact</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <ImpactCounter value={impact.total.kg} suffix=" kg" label="Weight collected" icon={Leaf} loading={pickupsLoading} />
+            <ImpactCounter value={impact.total.packets} label="Packets Collected" color="orange" icon={Package}      loading={pickupsLoading} />
+            <ImpactCounter value={impact.total.boxes}   label="Boxes Collected"   color="purple" icon={Archive}      loading={pickupsLoading} />
+          </div>
+        </div>
+
+        {!pickupsLoading && impact.total.pickups > 0 && <MonthlyImpact months={impact.months} scope="ngo" />}
+
         {/* Feed + city snapshot */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
@@ -147,13 +139,13 @@ const NgoDashboard = () => {
 
           {/* City snapshot */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-1">📍 {userProfile?.city}</h3>
+            <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-1">{userProfile?.city}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Food available right now</p>
 
             {listingsLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-12 bg-slate-100 dark:bg-slate-700 rounded-xl animate-pulse" />
+                  <div key={i} className="h-12 bg-slate-100 dark:bg-slate-700 rounded-xl motion-safe:animate-pulse" />
                 ))}
               </div>
             ) : availableListings.length === 0 ? (
@@ -182,7 +174,7 @@ const NgoDashboard = () => {
             )}
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 };

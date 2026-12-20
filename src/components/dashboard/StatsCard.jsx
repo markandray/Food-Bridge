@@ -1,5 +1,4 @@
 import { memo } from 'react';
-import Spinner from '../common/Spinner';
 
 const cn = (...classes) => classes.filter(Boolean).join(' ');
 
@@ -53,13 +52,13 @@ const StatsCard = memo(({
   return (
     <div
       className={cn(
-        'bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm',
-        'hover:shadow-lg hover:-translate-y-0.5 transition-all',
+        'bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 min-w-0 p-4 xl:p-5 shadow-sm wrap-anywhere',
+        'hover:border-emerald-300 dark:hover:border-emerald-700 motion-safe:transition-colors',
         className
       )}
     >
-      <div className="flex items-start justify-between mb-4">
-        <div className={cn('w-11 h-11 rounded-xl flex items-center justify-center', selected.iconBg)}>
+      <div className="flex items-start justify-between mb-3">
+        <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center', selected.iconBg)}>
           {Icon && <Icon className={cn('h-5 w-5', selected.icon)} />}
         </div>
 
@@ -79,13 +78,13 @@ const StatsCard = memo(({
 
       <div className="space-y-1">
         {loading ? (
-          <Spinner size="sm" />
+          <div role="status" className="h-8 w-2/3 rounded-md bg-slate-100 dark:bg-slate-700 motion-safe:animate-pulse"><span className="sr-only">Loading {title}</span></div>
         ) : (
-          <p className="text-2xl font-bold text-slate-900 dark:text-white">{value ?? '—'}</p>
+          <p className="text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">{value ?? '—'}</p>
         )}
 
         {title && (
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{title}</p>
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{title}</p>
         )}
 
         {subtitle && (

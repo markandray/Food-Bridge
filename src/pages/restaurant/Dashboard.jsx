@@ -1,3 +1,4 @@
+import DashboardHeader from '../../components/dashboard/DashboardHeader';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -52,40 +53,49 @@ const RestaurantDashboard = () => {
   };
 
   return (
-    <div className="flex">
+    <div className="flex min-h-screen dark:bg-slate-950">
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
 
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-emerald-600">
-            {getGreeting()}, {userProfile?.name?.split(' ')[0]} 👋
-          </h1>
-          <p className="text-slate-600 text-base mt-2">
-            Here's what's happening with your food donations today.
-          </p>
-        </div>
-
-        {/* Quick actions */}
-        <div className="flex flex-wrap gap-3 mb-8">
+        <DashboardHeader
+          area="Restaurant dashboard"
+          title={`${getGreeting()}, ${userProfile?.name?.split(' ')[0] || 'there'}`}
+          description="Share surplus meals and coordinate collections."
+        >
           <Link
             to={ROUTES.RESTAURANT_POST_FOOD}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 dark:bg-emerald-500 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-colors"
+            className="bg-orange-300 text-emerald-950 hover:bg-orange-200"
           >
             <PlusCircle className="h-4 w-4" />
             Post Surplus Food
           </Link>
           <Link
             to={ROUTES.RESTAURANT_MANAGE_LISTINGS}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            className="border border-white/50 hover:bg-white/10"
           >
             <ClipboardList className="h-4 w-4" />
             Manage Listings
           </Link>
-        </div>
+        </DashboardHeader>
+
+        {activeClaims > 0 && (
+          <div className="mb-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-5">
+            <div className="flex items-start gap-3">
+              <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-1" />
+              <div>
+                <p className="font-semibold text-amber-800 dark:text-amber-300">
+                  {activeClaims} listing{activeClaims === 1 ? '' : 's'} awaiting pickup
+                </p>
+                <Link to={ROUTES.RESTAURANT_MANAGE_LISTINGS} className="text-sm font-semibold text-amber-800 dark:text-amber-300 underline">
+                  View claimed listings →
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           <StatsCard title="Total Listings"      value={derivedStats.totalListings}  icon={Utensils}   color="emerald" loading={listingsLoading} subtitle="All time" />
           <StatsCard title="Completed Donations" value={derivedStats.completedCount} icon={CheckCircle}color="blue"    loading={listingsLoading} subtitle="Pickups confirmed" />
           <StatsCard title="Active Claims"       value={activeClaims}                icon={Clock}      color="amber"   loading={listingsLoading} subtitle="Awaiting pickup" />
@@ -94,33 +104,17 @@ const RestaurantDashboard = () => {
 
         {/* Impact */}
         <div className="mb-8">
-          <h2 className="text-2xl font-bold text-slate-900 mb-4">Your Impact 🌱</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <h2 className="mb-3 text-lg font-bold tracking-tight text-slate-900 dark:text-white">Your impact</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <ImpactCounter value={derivedStats.totalKg}      label="Kilograms Donated"  suffix=" kg" color="emerald" icon={Leaf}         loading={listingsLoading} />
             <ImpactCounter value={derivedStats.totalPackets} label="Packets Donated"               color="orange"  icon={Package}      loading={listingsLoading} />
             <ImpactCounter value={derivedStats.totalBoxes}   label="Boxes Donated"                 color="purple"  icon={Archive}      loading={listingsLoading} />
-            <ImpactCounter value={derivedStats.completedCount} label="Successful Pickups"          color="teal"    icon={CheckCircle}  loading={listingsLoading} />
           </div>
         </div>
 
         {/* Bottom section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
-            {activeClaims > 0 && (
-              <div className="mb-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-5">
-                <div className="flex items-start gap-3">
-                  <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-1" />
-                  <div>
-                    <p className="font-semibold text-amber-800 dark:text-amber-300">
-                      {activeClaims} listing(s) awaiting pickup
-                    </p>
-                    <Link to={ROUTES.RESTAURANT_MANAGE_LISTINGS} className="text-sm font-semibold text-amber-800 dark:text-amber-300 underline">
-                      View claimed listings →
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            )}
             <ActivityFeed items={activityItems} loading={listingsLoading || pickupsLoading} role={ROLES.RESTAURANT} />
           </div>
 
@@ -133,8 +127,11 @@ const RestaurantDashboard = () => {
                 { label: 'Claimed',   count: activeClaims,                 color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'         },
                 { label: 'Completed', count: derivedStats.completedCount,  color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'             },
               ].map(({ label, count, color }) => (
-                <div key={label} className="flex items-center justify-between">
+                <div key={label} className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
                   <span className="text-sm text-slate-600 dark:text-slate-400">{label}</span>
+                  <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                    <div className="h-full rounded-full bg-emerald-500 motion-safe:transition-[width]" style={{ width: count / Math.max(1, listings.length) * 100 + '%' }} />
+                  </div>
                   <span className={`text-sm font-semibold px-2.5 py-0.5 rounded-full ${color}`}>{count}</span>
                 </div>
               ))}
@@ -147,7 +144,7 @@ const RestaurantDashboard = () => {
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 };

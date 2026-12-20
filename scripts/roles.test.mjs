@@ -67,6 +67,20 @@ test('admin verifies NGO, restaurant posts, NGO claims and verifies pickup', { t
   const { page: ngo, uid } = await signIn('ngo', '/ngo/dashboard');
   const { page: admin } = await signIn('admin', '/admin');
   await admin.locator('[name=search]').fill('ngo' + run);
+  await admin.locator('nav').getByText('Admin', { exact: true }).waitFor();
+  for (const dashboard of [restaurant, ngo, admin]) {
+    const surface = dashboard.locator('#main-content > div').filter({ has: dashboard.locator('aside') });
+    const light = await surface.evaluate(el => getComputedStyle(el).backgroundColor);
+    await dashboard.getByRole('navigation', { name: 'Workspace' }).locator('[aria-current=page]').waitFor();
+    await dashboard.setViewportSize({ width: 375, height: 812 });
+    await dashboard.emulateMedia({ reducedMotion: 'reduce' });
+    await dashboard.evaluate(() => document.documentElement.classList.add('dark'));
+    await surface.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+    assert.notEqual(await surface.evaluate(el => getComputedStyle(el).backgroundColor), light);
+    assert.ok(await dashboard.evaluate(() => document.documentElement.scrollWidth <= innerWidth), dashboard.url());
+    await dashboard.evaluate(() => document.documentElement.classList.remove('dark'));
+    await dashboard.setViewportSize({ width: 1280, height: 720 });
+  }
   const status = ngo.getByRole('region', { name: 'Organization verification' });
   await status.getByText('Verification pending').waitFor();
   await button(admin, 'Verify').click();
