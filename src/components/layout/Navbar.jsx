@@ -177,6 +177,7 @@ const Navbar = () => {
               </>
             ) : (
               <>
+                <Button to={ROUTES.ABOUT} variant="ghost" size="sm">About</Button>
                 <Button to={ROUTES.IMPACT} variant="ghost" size="sm">Impact</Button>
                 {themeToggle}
                 <Button to={ROUTES.LOGIN} variant="ghost" size="sm">Log in</Button>
@@ -247,6 +248,7 @@ const Navbar = () => {
             </>
           ) : (
             <div className="flex flex-col gap-2 pt-2">
+              <Button to={ROUTES.ABOUT} onClick={() => setMobileMenuOpen(false)} variant="ghost" fullWidth>About</Button>
               <Button to={ROUTES.IMPACT} onClick={() => setMobileMenuOpen(false)} variant="ghost" fullWidth>Impact</Button>
               <Button to={ROUTES.LOGIN} onClick={() => setMobileMenuOpen(false)} variant="secondary" fullWidth>Log in</Button>
               <Button to={ROUTES.SIGNUP} onClick={() => setMobileMenuOpen(false)} variant="primary" fullWidth>Sign up</Button>

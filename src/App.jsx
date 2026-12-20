@@ -19,6 +19,7 @@ import useScrollRestoration      from './hooks/useScrollRestoration';
 import { ROLES, ROUTES }         from './utils/constants';
 
 const FoodRequests = lazy(() => import('./pages/FoodRequests'));
+const About = lazy(() => import('./pages/About'));
 const Impact = lazy(() => import('./pages/Impact'));
 const PublicListing       = lazy(() => import('./pages/PublicListing'));
 const Login               = lazy(() => import('./pages/Login'));
@@ -78,6 +79,7 @@ const router = createBrowserRouter([
     element: <AppLayout />,
     errorElement: <ErrorBoundary routeFailure />,
     children: [
+      { path: ROUTES.ABOUT, handle: { title: 'About FoodBridge' }, element: <About /> },
       { path: ROUTES.IMPACT, handle: { title: 'Community impact' }, element: <Impact /> },
       { path: ROUTES.HOME, handle: { title: 'Share surplus food' },   element: <Landing /> },
       { path: ROUTES.LOGIN, handle: { title: 'Log in' },  element: <Login />   },

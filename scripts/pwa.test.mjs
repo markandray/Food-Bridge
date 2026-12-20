@@ -127,7 +127,17 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   await demo.getByRole('button', { name: 'Close modal' }).click();
   await page.waitForFunction(() => document.activeElement.textContent.trim() === 'Try Live Demo');
   await page.getByRole('button', { name: 'Toggle mobile menu' }).press('Enter');
-  await page.getByRole('navigation').getByRole('link', { name: 'Impact' }).press('Enter');
+  const menu = page.getByRole('navigation');
+  await menu.getByRole('link', { name: 'About' }).press('Enter');
+  await page.waitForURL('**/about');
+  await page.getByRole('heading', { level: 1, name: /verified pickup/ }).waitFor();
+  assert.equal(await page.title(), 'About FoodBridge | FoodBridge');
+  assert.equal(await page.getByRole('article').count(), 3);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await launch.press('Enter');
+  await demo.getByRole('button', { name: 'Start guided tour' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Explore community impact' }).press('Enter');
   await page.waitForURL('**/impact');
   await page.waitForFunction(() => document.activeElement.id === 'main-content');
   await page.getByRole('button', { name: 'Toggle mobile menu' }).press('Enter');

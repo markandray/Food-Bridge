@@ -27,7 +27,7 @@ const worker = await read('/sw.js');
 assert.match(worker.headers.get('content-type'), /javascript/);
 assert.match(worker.headers.get('cache-control'), /no-cache/);
 assert.match(await (await read('/offline.html')).text(), /You’re offline/);
-for (const path of ['/signup', '/requests', '/login', '/impact', '/admin', '/ngo/dashboard', '/restaurant/dashboard', '/listing/demo']) {
+for (const path of ['/about', '/signup', '/requests', '/login', '/impact', '/admin', '/ngo/dashboard', '/restaurant/dashboard', '/listing/demo']) {
   assert.equal(await (await read(path)).text(), html, 'Missing SPA fallback at ' + path);
 }
 const entry = html.match(/<script[^>]+src="([^"]+\.js)"/)?.[1];

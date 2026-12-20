@@ -4,7 +4,7 @@
 
 FoodBridge helps restaurants share surplus food with local NGOs. Restaurants post what’s available and when to collect it. NGOs find a suitable donation, claim it, and verify the handoff with the restaurant.
 
-[Live app](https://foodbridge-2026.web.app/) · [Community impact](https://foodbridge-2026.web.app/impact) · [Automated checks](https://github.com/markandray/Food-Bridge/actions/workflows/foodbridge.yml)
+[Live app](https://foodbridge-2026.web.app/) · [About & case study](https://foodbridge-2026.web.app/about) · [Community impact](https://foodbridge-2026.web.app/impact) · [Automated checks](https://github.com/markandray/Food-Bridge/actions/workflows/foodbridge.yml)
 
 [![FoodBridge homepage showing donation and pickup options above the community totals](docs/foodbridge-home.png)](https://foodbridge-2026.web.app/)
 
@@ -34,6 +34,47 @@ The dashboard shows a published snapshot. It keeps kilograms, packets, and boxes
 
 Restaurants and NGOs can review their own pickup history and export monthly reports as PDF or CSV.
 
+## Dashboard gallery
+
+These screenshots use fictional accounts and sample donations in the Firebase emulators. Select a role to see its dashboard.
+
+<details>
+<summary>Restaurant · listings, completed donations and pickup status</summary>
+
+![Garden Café dashboard with listing activity and donation totals](docs/restaurant.png)
+
+</details>
+
+<details>
+<summary>NGO · available food, verification and monthly trends</summary>
+
+![Sunrise Kitchen dashboard showing available donations and monthly pickups](docs/ngo.png)
+
+</details>
+
+<details>
+<summary>Admin · partner verification and report review</summary>
+
+![NGO verification queue with status filters and review actions](docs/admin.png)
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart TD
+  H[Firebase Hosting] --> A[React app]
+  A -->|Sign in| F[Firebase Authentication]
+  F -->|User identity| A
+  A -->|Read or transact| R[Firestore security rules]
+  R -->|Authorized operations| D[(Cloud Firestore)]
+  D -->|Authorized snapshots| A
+  D -->|Completed pickups| P[Manual impact publisher]
+  P -->|Write aggregate| S[(Public summary)]
+  S -->|One public read| A
+  A -->|Sample data only| M[In-memory demo]
+```
+
 ## Engineering decisions
 
 I built FoodBridge with **React 19, Vite, Tailwind CSS, Firebase Authentication, Cloud Firestore, and Firebase Hosting**. The most important design decisions came from the pickup process itself.
@@ -51,6 +92,12 @@ The [recommendation logic](src/utils/recommendations.js) uses open requests, sav
 Public listing links read a separate copy that excludes pickup addresses and coordinates. Signed-in users can see pickup addresses. The public dashboard reads one summary document, so visitors can explore trends without access to individual pickup records.
 
 I kept the app on Firebase’s Spark plan. An operator [publishes the summary](scripts/community-impact.mjs) manually, so the dashboard can lag behind completed pickups. The [aggregation code](src/utils/communityImpact.js) defines how totals and meal estimates are calculated.
+
+### Why defer Google sign-in setup?
+
+A mobile network trace showed four Google popup helper requests before anyone clicked sign-in. I preserved the browser session settings in [Firebase initialization](src/services/firebase.js) and passed the popup resolver directly to [Google sign-in](src/services/auth.service.js). The [mobile test](scripts/pwa.test.mjs) checks that the demo and login page leave those helpers unloaded.
+
+In paired mobile Lighthouse runs on the hosted homepage, transferred data fell from 348 KiB to 208 KiB and Largest Contentful Paint fell from 4.1 s to 2.0 s. These are lab measurements from two releases. Network conditions and devices affect the results.
 
 ## Run locally
 
@@ -82,4 +129,4 @@ Run `npm run lint` and `npm test` for quick checks. The integration suite exerci
 
 See the [operations guide](docs/operations.md) for the full test sequence, administrator setup, data migrations, and deployment instructions.
 
-Built by [markandray](https://github.com/markandray).
+Built by [Markandray Rathod](https://github.com/markandray) · [GitHub social preview](docs/github-preview.png)
