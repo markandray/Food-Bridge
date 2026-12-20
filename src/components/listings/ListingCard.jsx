@@ -117,6 +117,8 @@ const ListingCard = memo(({
         {listing.photoURL ? (
           <img
             src={listing.photoURL}
+            loading="lazy"
+            decoding="async"
             alt={listing.foodName}
             className="w-full h-full object-cover"
           />

@@ -18,13 +18,12 @@ const Button = ({
 }) => {
   const variants = {
     primary: [
-      'bg-emerald-600 text-white',
-      'hover:bg-emerald-700',
+      'bg-emerald-700 text-white',
+      'hover:bg-emerald-800',
       'active:bg-emerald-800',
       'disabled:bg-emerald-300 disabled:cursor-not-allowed',
       'focus:ring-emerald-500',
-      // Dark: slightly lighter surface so primary still pops on dark bg
-      'dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:disabled:bg-emerald-800',
+      'dark:bg-emerald-700 dark:hover:bg-emerald-800 dark:disabled:bg-emerald-800',
     ].join(' '),
 
     secondary: [

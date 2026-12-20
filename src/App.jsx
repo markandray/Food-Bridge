@@ -1,3 +1,4 @@
+import Landing from './pages/Landing';
 import ConnectionStatus from './components/layout/ConnectionStatus';
 // src/App.jsx
 import { lazy, Suspense, useEffect } from 'react';
@@ -19,7 +20,6 @@ import { ROLES, ROUTES }         from './utils/constants';
 
 const FoodRequests = lazy(() => import('./pages/FoodRequests'));
 const Impact = lazy(() => import('./pages/Impact'));
-const Landing             = lazy(() => import('./pages/Landing'));
 const PublicListing       = lazy(() => import('./pages/PublicListing'));
 const Login               = lazy(() => import('./pages/Login'));
 const Signup              = lazy(() => import('./pages/Signup'));

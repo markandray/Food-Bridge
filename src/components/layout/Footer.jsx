@@ -8,7 +8,7 @@ const Footer = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
 
-          <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-lg">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-lg">
             <Utensils className="h-5 w-5" />
             <span>FoodBridge</span>
           </div>
@@ -25,7 +25,7 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-center text-xs text-slate-400 dark:text-slate-500">
+        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-center text-xs text-slate-600 dark:text-slate-300">
           © {new Date().getFullYear()} FoodBridge. Connecting surplus food with those who need it.
         </div>
       </div>

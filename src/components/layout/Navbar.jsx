@@ -115,7 +115,7 @@ const Navbar = () => {
           {/* Logo */}
           <Link
             to={ROUTES.HOME}
-            className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xl"
+            className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-xl"
           >
             <Utensils className="h-6 w-6" />
             <span>FoodBridge</span>

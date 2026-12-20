@@ -22,7 +22,7 @@ export default function CommunitySummary({ children }) {
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">All-time community impact</h2>
           {!children && <Link to={ROUTES.IMPACT} className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-300">Explore impact <ArrowRight size={16} /></Link>}
         </div>
-        {loading ? <p role="status" className="py-4">Loading totals…</p> : error ? (
+        {loading ? <p role="status" className="min-h-96 py-4 text-slate-700 lg:min-h-44 dark:text-slate-200">Loading totals…</p> : error ? (
           <p role="alert" className="mt-3 text-red-700 dark:text-red-300">{error} <button className="underline" onClick={refresh}>Try again</button></p>
         ) : !data ? <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Community totals will appear after the first impact report is published.</p> : (
           <>

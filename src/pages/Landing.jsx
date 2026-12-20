@@ -38,8 +38,8 @@ const StepCard = ({ step, title, description }) => (
       {step}
     </div>
     <div>
-      <h4 className="font-semibold text-slate-800 dark:text-slate-100 mb-1">{title}</h4>
-      <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">{description}</p>
+      <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-1">{title}</h3>
+      <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">{description}</p>
     </div>
   </div>
 );
@@ -49,8 +49,8 @@ const FeatureCard = ({ icon: Icon, title, description }) => (
     <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center mb-4">
       <Icon className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
     </div>
-    <h4 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">{title}</h4>
-    <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">{description}</p>
+    <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">{title}</h3>
+    <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">{description}</p>
   </div>
 );
 
@@ -98,17 +98,17 @@ const Landing = () => {
       </section>
 
       {/* HOW IT WORKS */}
-      <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <section id="how-it-works" tabIndex={-1} className="scroll-mt-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="text-center mb-12">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100 mb-4">How FoodBridge works</h2>
-          <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
+          <p className="text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
             A simple four-step process that takes food from kitchen surplus to community plate in hours, not days.
           </p>
         </div>
 
         {/* Role toggle */}
         <div className="flex justify-center mb-10">
-          <div className="inline-flex bg-slate-100 dark:bg-slate-800 rounded-xl p-1">
+          <div className="inline-flex max-w-full bg-slate-100 dark:bg-slate-800 rounded-xl p-1">
             {[
               { key: 'restaurant', label: '🍽 For Restaurants' },
               { key: 'ngo',        label: '🤝 For NGOs'        },
@@ -117,10 +117,10 @@ const Landing = () => {
                 key={key}
                 aria-pressed={activeRole === key}
                 onClick={() => setActiveRole(key)}
-                className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`px-2 sm:px-5 py-2 rounded-lg text-sm font-medium transition-colors ${
                   activeRole === key
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200'
                 }`}
               >
                 {label}
@@ -139,7 +139,7 @@ const Landing = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100 mb-4">Tools for every pickup</h2>
-            <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
+            <p className="text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
               Find nearby donations, check availability and track completed pickups.
             </p>
           </div>

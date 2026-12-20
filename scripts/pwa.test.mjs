@@ -28,6 +28,15 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const robots = await page.request.get('/robots.txt');
+  assert.match(await robots.text(), /Sitemap: https:\/\/foodbridge-2026\.web\.app\/sitemap\.xml/);
+  const sitemap = await page.request.get('/sitemap.xml');
+  assert.match(await sitemap.text(), /<loc>https:\/\/foodbridge-2026\.web\.app\/impact<\/loc>/);
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+  assert.equal(new URL(image).origin, 'https://foodbridge-2026.web.app');
+  const socialPreview = await page.request.get(new URL(image).pathname);
+  const png = await socialPreview.body();
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
   const previewCard = page.getByRole('region', { name: 'Sample pickup' });
   for (const [action, status] of [['Claim pickup', 'Claimed'], ['Confirm pickup', 'Collected'], ['Replay', 'Available']]) {
     await previewCard.getByRole('button', { name: action }).click();
@@ -35,11 +44,14 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const launch = page.getByRole('button', { name: 'Try Live Demo' });
-  await launch.click();
+  const demoLoaded = () => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/DemoSession-')));
+  assert.equal(await demoLoaded(), false);
+  await launch.press('Enter');
   const demo = page.getByRole('dialog', { name: 'FoodBridge demo' });
   const click = name => demo.getByRole('button', { name, exact: true }).click();
   for (const name of ['Admin', 'Approve verification', 'Resolve report', 'Restaurant']) await click(name);
   await demo.getByText(/Verified NGO/).waitFor();
+  assert.equal(await demoLoaded(), true);
   await demo.getByLabel('Packets').fill('14');
   await click('Publish donation');
   await click('NGO');
@@ -102,7 +114,15 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   await click('Start guided tour');
   await step(1);
   await demo.getByRole('button', { name: 'Close modal' }).click();
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.activeElement.textContent.trim() === 'Try Live Demo');
+  await page.getByRole('button', { name: 'Toggle mobile menu' }).press('Enter');
+  await page.getByRole('navigation').getByRole('link', { name: 'Impact' }).press('Enter');
+  await page.waitForURL('**/impact');
+  await page.waitForFunction(() => document.activeElement.id === 'main-content');
+  await page.getByRole('button', { name: 'Toggle mobile menu' }).press('Enter');
+  await page.getByRole('navigation').getByRole('link', { name: 'Log in' }).press('Enter');
+  await page.waitForURL('**/login');
+  await page.waitForFunction(() => document.activeElement.name === 'email');
   await page.locator('input[name=email]').waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   assert.equal(await page.title(), 'Log in | FoodBridge');
