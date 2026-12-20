@@ -4,6 +4,7 @@ import {
   signOut,
   updateProfile,
   GoogleAuthProvider,
+  browserPopupRedirectResolver,
   signInWithPopup,
 } from 'firebase/auth';
 import { doc, writeBatch, getDoc, serverTimestamp } from 'firebase/firestore';
@@ -21,7 +22,7 @@ async function saveProfile(ref, data) {
 export const loginWithGoogle = async () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const result       = await signInWithPopup(auth, provider);
+  const result       = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
   const firebaseUser = result.user;
   const userDocRef   = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
   const userSnap     = await getDoc(userDocRef);

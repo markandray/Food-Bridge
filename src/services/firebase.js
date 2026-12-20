@@ -1,8 +1,9 @@
-
 import { initializeApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator } from 'firebase/auth';
+import {
+  initializeAuth, connectAuthEmulator, indexedDBLocalPersistence,
+  browserLocalPersistence, browserSessionPersistence,
+} from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -13,12 +14,13 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-
 const app = initializeApp(firebaseConfig);
 
-export const auth = getAuth(app);
+// Keep Firebase's browser persistence order. Only Google sign-in needs the popup resolver.
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+});
 export const db = getFirestore(app);
-export const storage = getStorage(app);
 
 if (import.meta.env.DEV && firebaseConfig.projectId === 'demo-foodbridge') {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });

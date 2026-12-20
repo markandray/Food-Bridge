@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import { preview } from 'vite';
 
 test('mobile install metadata, public offline fallback and reconnect', { timeout: 45000 }, async t => {
@@ -24,7 +24,18 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   await stale.getByRole('button', { name: 'Sign in with Google' }).waitFor();
   await stale.close();
 
-  const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const context = await browser.newContext({
+    baseURL, userAgent: devices['Pixel 5'].userAgent, viewport: { width: 375, height: 812 },
+    isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  });
+  // Mobile Firebase defaults can load Google's popup helper even on public pages.
+  const popupRequests = [];
+  context.on('request', request => {
+    const url = new URL(request.url());
+    if (url.hostname === 'apis.google.com' || url.pathname.startsWith('/__/auth/iframe')) {
+      popupRequests.push(url.pathname);
+    }
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -126,6 +137,7 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   await page.locator('input[name=email]').waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   assert.equal(await page.title(), 'Log in | FoodBridge');
+  assert.deepEqual(popupRequests, [], 'Popup helpers must wait for Google sign-in');
   await page.getByRole('button', { name: 'Toggle mobile menu' }).click();
   const nav = page.getByRole('navigation');
   assert.equal(await nav.locator('a button').count(), 0);
