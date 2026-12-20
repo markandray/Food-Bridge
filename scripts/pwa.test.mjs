@@ -28,6 +28,12 @@ test('mobile install metadata, public offline fallback and reconnect', { timeout
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const previewCard = page.getByRole('region', { name: 'Sample pickup' });
+  for (const [action, status] of [['Claim pickup', 'Claimed'], ['Confirm pickup', 'Collected'], ['Replay', 'Available']]) {
+    await previewCard.getByRole('button', { name: action }).click();
+    await previewCard.getByText(status, { exact: true }).waitFor();
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const launch = page.getByRole('button', { name: 'Try Live Demo' });
   await launch.click();
   const demo = page.getByRole('dialog', { name: 'FoodBridge demo' });

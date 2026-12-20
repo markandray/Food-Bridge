@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Package, Leaf, Utensils, Boxes, Heart } from 'lucide-react';
 import useResource from '../../hooks/useResource';
@@ -11,6 +12,33 @@ const cards = [
   ['boxes', 'Boxes collected', Boxes],
   ['meals', 'Estimated meals', Heart],
 ];
+
+function ImpactValue({ value, animate }) {
+  const ref = useRef(null);
+  const formatted = value.toLocaleString('en-IN');
+  useEffect(() => {
+    if (!animate || !value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const node = ref.current;
+    const start = performance.now();
+    const format = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+    let frame;
+    function tick(time) {
+      const t = Math.max(0, (time - start) / 750);
+      if (t >= 1) {
+        node.textContent = formatted;
+        return;
+      }
+      node.textContent = format.format(Math.floor(value * (1 - (1 - t) ** 3)));
+      frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      node.textContent = formatted;
+    };
+  }, [animate, formatted, value]);
+  return <><span className="sr-only">{formatted}</span><span aria-hidden="true" ref={ref}>{formatted}</span></>;
+}
 
 export default function CommunitySummary({ children }) {
   const { data, loading, error, refresh } = useResource('community', getCommunityImpact, 'Impact totals are unavailable.');
@@ -29,9 +57,9 @@ export default function CommunitySummary({ children }) {
               {cards.map(([key, title, Icon]) => (
                 <div key={key} className="flex flex-col gap-1">
                   <dt className="order-last text-sm text-slate-600 dark:text-slate-300">{title}</dt>
-                  <dd className="break-words text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+                  <dd className="break-words text-3xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
                     <Icon aria-hidden="true" className="mb-2 size-5 text-emerald-600 dark:text-emerald-400" />
-                    {data.total[key].toLocaleString('en-IN')}
+                    <ImpactValue value={data.total[key]} animate={!children} />
                   </dd>
                 </div>
               ))}

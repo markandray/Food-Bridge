@@ -1,9 +1,10 @@
+import PickupPreview from '../components/PickupPreview';
 import DemoLauncher from '../components/DemoLauncher';
 import CommunitySummary from '../components/dashboard/CommunitySummary';
 import { useState } from 'react';
 import {
   ArrowRight, Leaf, Clock,
-  MapPin, Shield, TrendingUp, ChevronRight, Star
+  MapPin, Shield, TrendingUp
 } from 'lucide-react';
 import Button from '../components/common/Button';
 import { ROUTES, dashboardFor } from '../utils/constants';
@@ -11,16 +12,16 @@ import useAuth from '../hooks/useAuth';
 
 const HOW_IT_WORKS_RESTAURANT = [
   { step: '01', title: 'Sign up as a Restaurant',  description: 'Create your account and set up your restaurant profile in under 2 minutes.'                     },
-  { step: '02', title: 'Post surplus food',         description: 'List food with quantity, pickup window, and expiry time. Add a photo to attract NGOs faster.'    },
+  { step: '02', title: 'Post surplus food',         description: 'List food with quantity, pickup window, and expiry time. Include pickup instructions.'    },
   { step: '03', title: 'NGO claims & collects',     description: 'An NGO in your city claims the listing and arrives during the pickup window.'                    },
-  { step: '04', title: 'Mark as completed',         description: 'Confirm the pickup in the app. Your impact stats update automatically.'                          },
+  { step: '04', title: 'Verify the handoff',         description: 'Generate a pickup code for the NGO to scan or enter at collection.'                          },
 ];
 
 const HOW_IT_WORKS_NGO = [
   { step: '01', title: 'Sign up as an NGO',         description: 'Register your organization and choose your city to see relevant listings.'                       },
   { step: '02', title: 'Browse available food',     description: 'See real-time listings from restaurants in your city with quantity and pickup times.'             },
   { step: '03', title: 'Claim a listing',           description: 'One click to claim. The restaurant is notified immediately.'                                     },
-  { step: '04', title: 'Collect & distribute',      description: 'Arrive during the pickup window, collect the food, and serve your community.'                    },
+  { step: '04', title: 'Collect & distribute',      description: 'Enter the restaurant’s pickup code to confirm collection.'                    },
 ];
 
 const FEATURES = [
@@ -64,32 +65,30 @@ const Landing = () => {
   return (
     <div className="bg-slate-50 dark:bg-slate-900">
 
-      {/* HERO — already dark green, no changes needed */}
-      <section className="relative bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-600/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 bg-emerald-800/60 border border-emerald-700 rounded-full px-4 py-1.5 text-sm text-emerald-200 mb-6">
-              <Leaf className="h-3.5 w-3.5" />
-              <span>Fighting food waste across India</span>
-            </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight mb-6">
-              Share surplus food <span className="text-orange-300">in your city.</span>
-            </h1>
-            <p className="text-lg sm:text-xl text-emerald-100 mb-10 leading-relaxed max-w-2xl">
-              Restaurants post available food and pickup times. Nearby NGOs claim donations and coordinate collection directly with the restaurant.
+      <section className="bg-linear-to-br from-emerald-950 via-emerald-900 to-teal-800 text-white dark:from-slate-950 dark:via-emerald-950 dark:to-teal-950">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pt-12 pb-20 sm:px-8 lg:grid-cols-[1.25fr_1fr] lg:gap-16 lg:pt-16 lg:pb-24">
+          <div>
+            <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-emerald-200">
+              <Leaf size={18} aria-hidden="true" /> Food sharing across India
             </p>
-            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
-              <Button to={ctaPath} variant="orange" size="lg" icon={ArrowRight} iconPosition="right">
-                  {currentUser ? 'Go to Dashboard' : 'Get Started Free'}
-              </Button>
+            <h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl lg:text-5xl xl:text-6xl leading-[1.08]">
+              Share surplus food <span className="block text-orange-200">in your city.</span>
+            </h1>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-emerald-50">
+              Restaurants post extra meals. Nearby NGOs reserve them, arrange a pickup and verify the handoff.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <DemoLauncher />
-              <a href="#how-it-works" className="inline-flex items-center justify-center rounded-lg border border-white/40 px-6 py-3 font-medium text-white hover:bg-white/10">
-                How it works
-              </a>
+              <Button to={ctaPath} variant="ghost" size="lg" icon={ArrowRight} iconPosition="right"
+                className="border border-white/60 text-white! hover:bg-white/10!">
+                {currentUser ? 'Go to Dashboard' : 'Get Started Free'}
+              </Button>
             </div>
+            <p className="mt-4 text-sm text-emerald-100">
+              No sign-in needed for the demo. <a href="#how-it-works" className="underline underline-offset-4">How it works</a>
+            </p>
           </div>
+          <PickupPreview />
         </div>
       </section>
 
@@ -99,7 +98,7 @@ const Landing = () => {
       </section>
 
       {/* HOW IT WORKS */}
-      <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
+      <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="text-center mb-12">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100 mb-4">How FoodBridge works</h2>
           <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
@@ -116,6 +115,7 @@ const Landing = () => {
             ].map(({ key, label }) => (
               <button
                 key={key}
+                aria-pressed={activeRole === key}
                 onClick={() => setActiveRole(key)}
                 className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors ${
                   activeRole === key
@@ -135,12 +135,12 @@ const Landing = () => {
       </section>
 
       {/* FEATURES */}
-      <section className="bg-white dark:bg-slate-800/50 py-24">
+      <section className="bg-white dark:bg-slate-800/50 py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100 mb-4">Built for the real world</h2>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100 mb-4">Tools for every pickup</h2>
             <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
-              Features designed for how restaurants and NGOs actually operate — fast, mobile-first, and offline-tolerant.
+              Find nearby donations, check availability and track completed pickups.
             </p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -149,27 +149,7 @@ const Landing = () => {
         </div>
       </section>
 
-      {/* PROBLEM STATEMENT — already dark slate, needs minor text polish */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
-        <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-8 sm:p-12 lg:p-16 text-white">
-          <div className="max-w-3xl">
-            <div className="flex items-center gap-2 text-orange-400 text-sm font-medium mb-4">
-              <Star className="h-4 w-4" />
-              THE PROBLEM WE'RE SOLVING
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold mb-6 leading-tight">
-              Good food has a short <span className="text-orange-400">pickup window.</span>
-            </h2>
-            <p className="text-slate-300 text-lg leading-relaxed mb-8">
-              Restaurants can share what is available and when it needs to be collected. NGOs can match donations to local needs and confirm the handoff with a pickup code.
-            </p>
-            <Button to={ROUTES.SIGNUP} variant="orange" size="lg" icon={ChevronRight} iconPosition="right">Be part of the solution</Button>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA — emerald-600 bg works in both modes, no changes needed */}
-      <section className="bg-emerald-600 py-20">
+      <section className="bg-emerald-900 py-16 dark:bg-emerald-950">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white">
           <h2 className="text-3xl sm:text-4xl font-extrabold mb-4">Join FoodBridge</h2>
           <p className="text-emerald-100 text-lg mb-8 max-w-xl mx-auto">Choose the account that fits your organization. Both are free.</p>
@@ -181,7 +161,7 @@ const Landing = () => {
                 Sign up as an NGO
               </Button>
           </div>
-          <p className="text-emerald-200 text-sm mt-6">No credit card required · Takes 2 minutes · Available in 10 Indian cities</p>
+          <p className="text-emerald-200 text-sm mt-6">Share surplus food or find a pickup near you.</p>
         </div>
       </section>
     </div>
